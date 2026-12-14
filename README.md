@@ -112,11 +112,13 @@ Where to start reading the code:
   the model; Argus does not run its own model loop or require another API key.
   See the [architecture](docs/architecture.md) and [design decisions](docs/decisions.md).
 
-Argus is still an alpha project. A fresh load normally retains authentication
-and browser storage; it is not a reset of the backend. A reproduced symptom is
-not proof of complete coverage or of a requirements violation. Generated tests
-and screenshots should be reviewed before sharing, especially with sensitive
-application data. [Privacy details](PRIVACY.md).
+Argus is still an alpha project. A fresh load reuses the current browser
+context. `clear_storage=true` clears localStorage and sessionStorage for the
+target origin. State in IndexedDB can still affect the result. See
+[checking where data persisted](docs/usage.md#checking-where-data-persisted).
+A reproduced symptom is not proof of complete coverage or of a requirements
+violation. Generated tests and screenshots should be reviewed before sharing,
+especially with sensitive application data. [Privacy details](PRIVACY.md).
 
 ## Evaluation
 

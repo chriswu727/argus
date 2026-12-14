@@ -575,11 +575,11 @@ class BrowserDriver:
         return out
 
     async def clear_client_storage(self) -> bool:
-        """Wipe localStorage + sessionStorage for the current origin, so a
-        following reload reflects only SERVER-persisted state — a "Save" that
-        only wrote client storage will NOT survive (that's the bug to catch).
-        Caveat: apps that keep an auth token in localStorage will log out, which
-        the receipt's login-wall guard treats as inconclusive (never certifies)."""
+        """Clear localStorage and sessionStorage for the current page's origin.
+
+        Other context state, including cookies and IndexedDB, remains available.
+        Clearing Web Storage may remove an application's local sign-in state.
+        """
         try:
             await self._page.evaluate(
                 "() => { try { localStorage.clear(); } catch(e){} "

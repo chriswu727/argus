@@ -126,6 +126,22 @@ discovery without a browser or a model, run `uvx --from argus-testing python -m 
 
 ---
 
+## Checking where data persisted
+
+`verify_persistence` observes the page after a fresh navigation in the same
+browser context. Use `clear_storage=true` to rule out values stored solely in
+localStorage or sessionStorage for that origin. IndexedDB, cookies and cache
+can still affect the observation. For example, a preference saved only in
+IndexedDB can appear after reload even when the application sent no save request
+to its server.
+
+To check account-wide persistence, inspect the read response from the
+application or repeat the check in a fresh browser profile. Sign in to the same
+test account if required. For a publicly reachable test URL, a disposable
+[cloud browser sandbox](https://cloudbrowser.tv/browser-sandbox) also lets a
+reviewer open the page with a separate profile. Use a local profile for services
+that only the test runner can reach.
+
 ## Exporting regression tests
 
 When a finding is reproduced by a fresh-load text check, `export_test` writes a
