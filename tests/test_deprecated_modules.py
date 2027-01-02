@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 
 import pytest
@@ -16,9 +17,10 @@ import pytest
 )
 def test_compatibility_modules_warn_and_still_re_export(module, replacement):
     sys.modules.pop(module, None)
-    with pytest.warns(DeprecationWarning, match=f"{module} is deprecated.*{replacement}"):
+    migration = re.escape(f"{module} is deprecated. Import from {replacement}")
+    with pytest.warns(DeprecationWarning, match=migration):
         imported = importlib.import_module(module)
-    assert imported.__doc__ and "removal is planned for 0.13" in imported.__doc__
+    assert imported.__doc__ and replacement in imported.__doc__
 
 
 def test_re_exports_are_the_canonical_objects():

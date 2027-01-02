@@ -29,6 +29,7 @@ class VerificationPort(ObservationPort, Protocol):
 
 class BrowserPort(LifecyclePort, VerificationPort, Protocol):
     def capture_drops(self) -> dict[str, int]: ...
+    async def live_frame(self) -> bytes: ...
 
 
 class ReportPort(Protocol):

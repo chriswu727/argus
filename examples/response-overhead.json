@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "argus_version": "0.13.2",
+  "argus_version": "0.14.0",
   "mcp_sdk_version": "1.30.0",
-  "python_version": "3.12.13",
+  "python_version": "3.12.10",
   "method": "synthetic-identical-input-encoding-v1",
   "baseline": "0.8-compatible compact encoder semantics; same structured evidence",
   "limitations": [
@@ -38,9 +38,9 @@
     },
     "full": {
       "tools": 78,
-      "tools_json_bytes": 118504,
+      "tools_json_bytes": 118499,
       "instructions_utf8_bytes": 238,
-      "description_utf8_bytes": 38017,
+      "description_utf8_bytes": 38012,
       "input_schema_json_bytes": 11044,
       "output_schema_json_bytes": 52026
     }

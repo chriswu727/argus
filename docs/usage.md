@@ -4,6 +4,70 @@
 
 ## Quick start
 
+Argus is a testing plugin for Claude Code and Codex. Install
+[`uv`](https://docs.astral.sh/uv/) and choose one host. The plugin loads a
+testing skill and a local MCP server with a pinned Python environment.
+
+**[Claude Code](../plugins/claude)**
+
+```bash
+claude plugin marketplace add chriswu727/argus
+claude plugin install argus-testing@argus
+```
+
+Start a fresh session and use `/argus-testing:test`. Claude Code also
+supports `/plugin install argus-testing --marketplace chriswu727/argus`.
+
+**[Codex](../plugins/codex)**
+
+```bash
+codex plugin marketplace add chriswu727/argus
+codex plugin add argus-testing@argus
+```
+
+Start a fresh session and ask Codex to use `argus-test`. In either host,
+try a concrete task with test data you can change.
+
+> Run the project's cart tests. Then add two $12 items at localhost:3000.
+> Check that the subtotal stays at $24 after a reload and at checkout.
+> Stop before placing an order. Summarize failures and gaps by impact.
+
+Remove duplicate manual MCP entries. Both 0.14.0 marketplace plugins
+enable [Argus Live](#argus-live-and-computer-use) for
+interactive review, Computer Use and project test results in the timeline.
+
+## Existing tests and Jira
+
+The plugin skill starts with the repository's documented test commands,
+scripts and CI workflows. The host can run authorized commands through its
+terminal, including unit, integration and end-to-end tests. Existing suites
+keep their configuration and native reports. Argus Web can then check the
+same feature in Chromium, including negative cases and persistence after
+a reload. Ask for a UI-only review to skip project commands.
+
+The agent combines results in one prioritized reply. A test failure can be
+a setup problem, and an observation can be inconclusive. Keep failed
+commands, skipped cases and blocked journeys visible. Each Argus session
+writes its own evidence report. Independent Web verification requires a
+separate session from host Computer Use.
+
+To create tickets, connect your host's Jira tools and specify the destination
+and scope. For example, after reviewing the report, ask the agent to do this.
+
+> On our connected staging Jira site, search project SHOP for matching
+> issues. File a Bug for each new, reproduced checkout defect from this run.
+> Include reproduction steps and expected and actual totals. Return the
+> issue keys. Do not attach screenshots or assign anyone.
+
+The skill checks for duplicates and reads back each created issue. If access
+or approval is missing, it prepares drafts. After an ambiguous response it
+searches again before reporting an unconfirmed result. The host owns the
+Jira connection. Argus stores no Jira token. Live's **Draft Jira issue**
+button prepares editable Markdown locally and never submits it.
+
+## Manual MCP setup and troubleshooting
+
+Use these commands for direct server access without the plugin skill.
 Argus needs **Python 3.11+**. With [`uv`](https://docs.astral.sh/uv/) there is
 nothing to install globally, and the first session downloads the Chromium build
 it needs (about 150 MB, once; the same happens after an upgrade that expects a
@@ -29,42 +93,15 @@ Playwright's bundled Node driver cannot start. Install the `libatomic1` system
 package before running Playwright, including `install --with-deps chromium`.
 For the Glama build configuration, see [Contributing](../CONTRIBUTING.md#verification-and-releases).
 
-Then connect Argus to your agent:
+<details>
+<summary><b>Claude Code or Codex</b></summary>
 
-<details open>
-<summary><b>Claude Code</b></summary>
+Choose the command for your host.
 
 ```bash
 claude mcp add argus -- uvx --from argus-testing argus-mcp
-```
-
-Or install the [Claude plugin](https://github.com/chriswu727/argus/tree/main/plugins/claude),
-which pins the published runtime and adds a `/argus-testing:test` skill:
-`/plugin install argus-testing --marketplace chriswu727/argus`. Its optional
-warm-up command fetches the dependencies and browser ahead of the first
-session. Use the plugin instead of, not alongside, the manual connection.
-Each plugin's skill tells the agent how to run the pass on its own: find the
-address, recover from stale elements, timeouts and a failed session, report
-the bugs with their evidence, and re-test after a fix with `regression_check`.
-Whether a host loads the skill, and follows it, is the host's choice;
-[small host runs](evaluation.md#host-runs-before-0132) show where
-the hosts did and did not. Claude plugin 0.13.2 and Codex plugin 0.13.2 both run
-the published Argus 0.13.2 runtime.
-
-</details>
-
-<details>
-<summary><b>Codex and the ChatGPT desktop app</b></summary>
-
-Codex CLI, the Codex IDE extension and the ChatGPT desktop app share one MCP configuration:
-
-```bash
 codex mcp add argus -- uvx --from argus-testing argus-mcp
 ```
-
-Or install the [Codex plugin](https://github.com/chriswu727/argus/tree/main/plugins/codex)
-with its `argus-test` skill: `codex plugin marketplace add chriswu727/argus`, then
-`codex plugin add argus-testing@argus`. Use it instead of, not alongside, the manual entry.
 
 </details>
 
@@ -73,7 +110,7 @@ with its `argus-test` skill: `codex plugin marketplace add chriswu727/argus`, th
 
 [![Add Argus to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=argus&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJhcmd1cy10ZXN0aW5nIiwiYXJndXMtbWNwIl19)
 
-The button adds Argus to Cursor; install Chromium as above before the first test.
+The button registers the server in Cursor. The first web test downloads Chromium automatically.
 
 </details>
 
@@ -99,7 +136,9 @@ The button adds Argus to Cursor; install Chromium as above before the first test
 ```bash
 pip install argus-testing
 playwright install chromium
+# Choose your host
 claude mcp add argus -- argus-mcp
+codex mcp add argus -- argus-mcp
 ```
 
 </details>
@@ -111,7 +150,9 @@ claude mcp add argus -- argus-mcp
 pip install 'argus-testing[mac]'
 brew install cliclick          # keystroke / coordinate fallback
 argus-mcp --doctor --tool-profile screen   # web checks plus Screen Recording + Accessibility grants
+# Choose your host
 claude mcp add argus-screen -- argus-mcp --tool-profile screen
+codex mcp add argus-screen -- argus-mcp --tool-profile screen
 ```
 
 The same description-keyed tools, aimed at whatever app is in front on macOS (Notes,
@@ -125,6 +166,116 @@ Then ask your agent to test your app. For a scoped review, it can pass
 discovery without a browser or a model, run `uvx --from argus-testing python -m argus.install_check`.
 
 ---
+
+## Argus Live and Computer Use
+
+With either 0.14.0 plugin, the first successful session opens a private page
+on 127.0.0.1. Use the usual `/argus-testing:test` or `argus-test` skill.
+If you installed an earlier development build, disable `argus-live@argus-live`
+before enabling the stable plugin. Version 0.13.2 lacks the four Live tools.
+
+Set `ARGUS_LIVE_AUTO_OPEN=0` in the host environment to suppress automatic
+opening while keeping Live controls available. Open the private URL printed
+to server stderr. Keep the link private. Never expose the port publicly.
+
+For a direct MCP setup, choose one command instead of the plugin.
+
+```bash
+codex mcp add argus -- uvx --from argus-testing==0.14.0 argus-mcp --live
+claude mcp add argus -- uvx --from argus-testing==0.14.0 argus-mcp --live
+```
+
+Restart the host and use the same server throughout the pass.
+`ARGUS_LIVE=1` also enables auto-open. For manual opening, use
+`--live-port 0` or `ARGUS_LIVE_PORT=0` alone and open the private link
+printed to server stderr. Zero picks a free port. Keep the link private.
+Use a separate port for the optional read-only monitor.
+
+Try asking the host to do the following on a test site you control.
+
+> Use Argus Live and your own Computer Use tools. Open the basket on
+> http://localhost:3000, note quantity, unit price and subtotal, then click
+> Checkout. Compare the amounts. Stop before placing an order. Record
+> each step and give me the report.
+
+For an automated pass, ask for Argus Web on the same server. Each pass
+gets its own report. Select a step to review it, click a point on the image
+if one is available, and send a note. The note stays with that step even
+if the agent has moved on. The agent receives it at a checkpoint. Sending
+also saves it in the report. The issue draft is editable Markdown for
+local download. Publishing or assigning a ticket is a separate action.
+
+- **Web and screen.** Live updates after Argus operations. Pause stops the
+  next operation. A single step allows one operation, which may involve
+  several interactions. In-flight work can finish. Pacing sets a minimum
+  interval of 0, 1 or 3 seconds after a step. Web previews mask common form
+  controls. Screen previews use available captures.
+- **Claude and Codex.** The host needs its own enabled Computer Use tools
+  and permission for the target. Argus receives the host's description of
+  each action and result. The host checks for pause before each action.
+  Argus cannot interrupt or monitor unrelated host activity. The timeline
+  shows text unless the host also supplies a local screenshot. To allow
+  imports, set `ARGUS_FILE_ROOTS` on the server to a JSON array containing
+  a dedicated directory, for example `["/absolute/path/to/test-captures"]`.
+  Review images before sharing. Use a separate Web session for independent
+  reproduction and regression checks.
+
+- **Project tests.** During a Web or Computer Use session the host can call
+  `record_test_suite` with progress and final counts. The timeline shows each
+  change. The Project tests panel and report keep the latest totals per
+  suite, including skips, errors and failure examples. Pause applies to the
+  next Argus action or Computer Use checkpoint. External runners continue
+  independently. CI should keep consuming the runner's own JUnit cases.
+
+See the [checkpoint contract](agent-protocol.md#live-checkpoints) and
+[Live privacy notes](../PRIVACY.md#argus-live).
+
+<details>
+<summary>Build a separate development plugin from source</summary>
+
+From a checkout containing `scripts/preview_plugins.py`, build a local marketplace for
+both hosts in a new directory. Keep the checkout and marketplace in place
+while the plugin is installed. The preview uses `uv` and loads the current
+checkout, including future edits. It is for local development only.
+
+```bash
+preview="$HOME/.local/share/argus-live"
+python3 scripts/preview_plugins.py "$preview"
+```
+
+For **Codex**, install the local preview and start a new session.
+
+```bash
+codex plugin marketplace add "$preview"
+codex plugin add argus-live@argus-live
+```
+
+For **Claude Code**, try `claude --plugin-dir "$preview/claude"` for one
+session or install the local plugin for reuse.
+
+```bash
+claude plugin marketplace add "$preview"
+claude plugin install argus-live@argus-live
+```
+
+Invoke `/argus-live:test` in Claude Code or ask Codex to use
+`argus-live-test`. The plugin launches the local MCP server.
+
+To test on another machine without copying your checkout, build a portable
+marketplace from a trusted wheel. Use a fresh output directory.
+
+```bash
+uv build --wheel --out-dir dist/live
+python3 scripts/preview_plugins.py ./Argus-Live --wheel dist/live/argus_testing-*.whl
+```
+
+Copy the entire generated directory, including its hidden marketplace
+manifests. Set `preview` to the copied directory and use the same install
+commands. Each bundle includes the Argus wheel. The host still needs `uv`
+and access to download dependencies. Preview builds resolve dependencies at
+startup. The published plugins use their release lockfiles.
+
+</details>
 
 ## Exporting regression tests
 
@@ -187,14 +338,14 @@ An export that already passes is not a useful regression check.
   change.
 
 <details>
-<summary><b>Live monitoring from a real local fixture run</b></summary>
+<summary><b>Read-only monitor from a local fixture run</b></summary>
 
 `--monitor-port 8765` adds a local read-only dashboard of actual runtime events
 (sessions, checks, findings), not model reasoning or a simulated percentage. The
 run below captured a saved-name persistence failure, one reproduction receipt
 and two exercised goals.
 
-<img src="https://raw.githubusercontent.com/chriswu727/argus/main/assets/agent-monitor.png" alt="Argus live dashboard with two exercised goals, one persistence check and one reproduced symptom" width="800">
+<img src="https://raw.githubusercontent.com/chriswu727/argus/main/assets/agent-monitor.png" alt="Argus read-only monitor with two exercised goals, one persistence check and one reproduced symptom" width="800">
 
 </details>
 
@@ -229,7 +380,7 @@ synthetic sample does not establish general superiority.
 
 The no-model [response encoding benchmark](evaluation.md#response-overhead)
 compares identical synthetic evidence. Delta mode reduces aggregate result JSON
-by 48.25% versus compact mode across those 24 responses, reproduced with 0.13.2.
+by 48.25% versus compact mode across those 24 responses, reproduced with 0.14.0.
 This measures bytes, **not agent token usage or testing quality**.
 
 <details>
@@ -274,6 +425,10 @@ uvx --from argus-testing argus-mcp --tool-profile screen --list-tools
 | `advanced` | 62 | Everything in web, plus network mocks, cookies and storage, tabs, dialogs, waits, coordinate input, crawling, and link and performance probes. |
 | `screen` | 14 | Native macOS testing through Accessibility and screenshots; enabled separately. |
 | `full` | 78 | Every web and screen tool, including screen coordinate input. |
+
+The plugins enable `--live`, which adds `start_computer_use`, `live_checkpoint`,
+`computer_use_step` and `record_test_suite` to the web profile for a total
+of 33 tools. See the [Live protocol](agent-protocol.md#live-checkpoints).
 
 Earlier profile names still start the server: `agent` and `core` load the `web` profile, so their tool sets change (19 → 29 and 30 → 29 tools).
 
@@ -364,9 +519,9 @@ uvx --from argus-testing argus-mcp --tool-profile advanced --unsafe
 <summary><b>Structured results and response modes</b></summary>
 
 Tool responses keep their text and images and add a versioned `structuredContent`
-envelope with an output schema. Long workflows emit real phase notifications to
-clients that request progress; clients that do not display them still receive the
-phase summary in the final result. See the [agent protocol](agent-protocol.md).
+envelope with an output schema. Long workflows include a phase summary in
+the final result. To also send phase notifications to clients that request
+progress, enable `ARGUS_PROGRESS_NOTIFICATIONS=1`. See the [agent protocol](agent-protocol.md).
 
 For agents that read structured results, add compact responses (the monitor is optional):
 
@@ -411,7 +566,7 @@ update automatically; regenerate them from the new findings.
 </details>
 
 <details>
-<summary><b>Live monitoring</b></summary>
+<summary><b>Read-only runtime monitor</b></summary>
 
 ```bash
 argus-mcp --monitor-port 8765
@@ -426,7 +581,7 @@ selected URL is printed to **stderr**, so stdio MCP messages stay intact.
 
 | Route | Output |
 |---|---|
-| `/` | Local live dashboard |
+| `/` | Read-only local dashboard |
 | `/healthz` | HTTP process liveness |
 | `/readyz` | Runtime initialized and not shutting down; 503 otherwise |
 | `/api/status` | Versioned state snapshot, counts, capture drops and numeric overhead |
@@ -448,6 +603,10 @@ Explicit command-line options override environment variables, which override def
 
 | Environment variable | Default |
 |---|---:|
+| `ARGUS_LIVE` | off for standalone MCP. Set to `1` to enable Live |
+| `ARGUS_LIVE_AUTO_OPEN` | on. Use `0` to keep the Live page closed until opened manually |
+| `ARGUS_LIVE_PORT` | off. Select a port or `0` for a free port |
+| `ARGUS_MONITOR_PORT` | off. Select a separate port for read-only diagnostics |
 | `ARGUS_OPERATION_TIMEOUT_S` | 120 seconds |
 | `ARGUS_QUEUE_TIMEOUT_S` | 5 seconds |
 | `ARGUS_CLEANUP_TIMEOUT_S` | 10 seconds per backend |
@@ -523,7 +682,7 @@ argus/
 ├── entrypoints/mcp/   # public tool catalog, profiles and MCP adaptation
 ├── application/       # session manager and focused QA use cases (incl. test export)
 ├── domain/            # models, errors, states, replay and verification contracts
-├── adapters/          # monitoring, logs, file journal, report service and exporters, JS assets
+├── adapters/          # Live, monitoring, logs, file journal, reports, exporters and assets
 ├── bootstrap.py       # composition root: injected backend/repository factories
 ├── ports.py           # narrow lifecycle, observation, verification and storage protocols
 ├── settings.py        # validated, per-runtime configuration

@@ -20,6 +20,7 @@ from argus.storage import StorageError
 
 from .context import runtime_scope
 from .guidance import monitor_counts
+from .live import HOST_TOOLS, STARTS, LiveSession
 from .progress import Stage, emit
 from .session import Session
 from .telemetry import EventStream
@@ -45,6 +46,7 @@ class SessionManager:
         self.state = SessionState.IDLE
         self.lock = asyncio.Lock()
         self.events = EventStream(settings.event_capacity)
+        self.live = LiveSession(settings.output_dir) if settings.live_port is not None else None
         self.calls: Counter[str] = Counter()
         self.failures: Counter[str] = Counter()
         self.durations: dict[str, float] = defaultdict(float)
@@ -107,6 +109,7 @@ class SessionManager:
 
     async def close_backends(self) -> list[str]:
         self.session.inputs.clear()
+        self.session.computer_use = None
         errors = []
         for attribute in ("browser", "screen"):
             backend = getattr(self.session, attribute)
@@ -127,6 +130,11 @@ class SessionManager:
     ) -> OperationResult:
         if self.closing:
             return self._result("Argus is shutting down.", ErrorCode.BUSY)
+        waiting = None
+        if self.live and name == "live_checkpoint":
+            # Waiting outside the operation lock lets end_session and shutdown interrupt a pause.
+            waiting = self.session
+            await self.live.wait(args[0] if args else kwargs.get("wait_seconds", 0))
         try:
             await asyncio.wait_for(self.lock.acquire(), self.settings.queue_timeout)
         except asyncio.TimeoutError:
@@ -145,18 +153,24 @@ class SessionManager:
             await self.progress(Stage.STARTED)
             if self.closing:
                 raise OperationError(ErrorCode.BUSY, "Argus is shutting down.")
-            if self.state == SessionState.FAILED and name not in {
-                "start_session",
-                "start_screen_session",
-                "end_session",
-            }:
+            if waiting is not None and waiting is not self.session:
+                raise OperationError(ErrorCode.NO_SESSION, "The session changed during the pause.")
+            lifecycle = name in STARTS or name == "end_session"
+            if self.state == SessionState.FAILED and not lifecycle:
                 raise OperationError(
                     ErrorCode.BACKEND,
                     "Session failed; its findings are kept. Call start_session to continue "
                     "(the earlier findings are saved first) or end_session to write the report.",
                 )
+            if self.session.mode == "computer_use" and name not in HOST_TOOLS:
+                raise OperationError(
+                    ErrorCode.INVALID_ARGUMENT, f"{name} is unavailable in Computer Use sessions."
+                )
+            cursors = (len(self.session.coverage_action_trace), len(self.session.screenshots))
+            if self.live:
+                await self.live.before(name)
             with runtime_scope(self):
-                if name not in {"start_session", "start_screen_session", "end_session"}:
+                if not lifecycle:
                     url = getattr(self.session.browser, "current_url", "")
                     if url:
                         self.settings.access.check_url(url)
@@ -174,6 +188,13 @@ class SessionManager:
             # there was no session left to close.
             if self.state != SessionState.FAILED or name == "end_session":
                 self.transition(SessionState.ACTIVE if self.session.active else SessionState.IDLE)
+            if self.live:
+                try:
+                    await self.live.completed(name, self.session, cursors, value)
+                except Exception as exc:
+                    logger.warning(
+                        "Live preview unavailable", extra={"error_type": type(exc).__name__}
+                    )
             return self._result(value)
         except asyncio.CancelledError:
             error = ErrorCode.CANCELLED
@@ -208,7 +229,7 @@ class SessionManager:
             )
         except Exception as exc:
             error = ErrorCode.BACKEND
-            if name in {"start_session", "start_screen_session", "end_session"}:
+            if name in STARTS or name == "end_session":
                 await self.close_backends()
                 self.transition(SessionState.FAILED)
             logger.warning(
@@ -247,7 +268,13 @@ class SessionManager:
                 self.current_operation = None
                 self._active_task = None
                 self.operation_started = None
-                self.lock.release()
+                try:
+                    if self.live:
+                        self.live.settled(
+                            name, self.session, self.state == SessionState.FAILED, error
+                        )
+                finally:
+                    self.lock.release()
 
     def snapshot(self) -> dict[str, Any]:
         session = self.session
@@ -274,7 +301,7 @@ class SessionManager:
             "calls": sum(self.calls.values()),
             "failures": sum(self.failures.values()),
             "findings": len(session.bugs),
-            "observations": len(session.observations),
+            "observations": len(session.observations) + len(session.live_observations),
             "screenshots": len(session.screenshots),
             "capture_drops": drops,
             "events_dropped": self.events.dropped,
@@ -288,6 +315,8 @@ class SessionManager:
     async def shutdown(self) -> None:
         self.closing = True
         self.ready = False
+        if self.live:
+            self.live.wake()
         active = self._active_task
         if active is not None and active is not asyncio.current_task():
             active.cancel()
@@ -296,4 +325,6 @@ class SessionManager:
             self.transition(SessionState.STOPPING)
             errors = await self.close_backends()
             self.transition(SessionState.FAILED if errors else SessionState.IDLE)
+            if self.live:
+                self.live.settled("end_session", self.session, bool(errors), None)
         self.events.close()

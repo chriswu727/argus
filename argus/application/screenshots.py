@@ -102,11 +102,12 @@ async def screenshot_diff(
                 from a previous `screenshot()` call).
         after: Path of the later screenshot.
         name: Label for the output diff image.
-        threshold: 0-255 per-channel pixel difference above which a
+        threshold: 0-255 weighted RGB difference above which a
                    pixel is considered "changed". Default 25 (mild).
                    Lower = more sensitive.
     """
-    from PIL import Image, ImageChops, ImageDraw
+    from argus.image_diff import write_diff
+    from argus.images import read_rgb
 
     s = _require_session()
     out_dir = _screenshot_dir(s)
@@ -132,67 +133,13 @@ async def screenshot_diff(
     if after_path is None:
         return Rejection(f"screenshot_diff: cannot find {after!r}", ErrorCode.INVALID_ARGUMENT)
 
-    try:
-        img_a = Image.open(before_path).convert("RGB")
-        img_b = Image.open(after_path).convert("RGB")
-    except Exception as exc:
-        return Rejection(f"screenshot_diff: failed to open images: {exc}", ErrorCode.BACKEND)
-
-    if img_a.size != img_b.size:
-        # Resize the smaller to match — keeps comparison meaningful even
-        # when viewport changed slightly.
-        target = (
-            min(img_a.size[0], img_b.size[0]),
-            min(img_a.size[1], img_b.size[1]),
-        )
-        img_a = img_a.resize(target)
-        img_b = img_b.resize(target)
-
-    diff_img = ImageChops.difference(img_a, img_b)
-    bbox = diff_img.getbbox()
-
     s._screenshot_counter += 1
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", f"{s._screenshot_counter:03d}_{name}")
     out_path = out_dir / f"{safe_name}.png"
-
-    if bbox is None:
-        # Pixel-identical. Save before image as the diff so the agent has
-        # a concrete artifact, but signal that there's no change.
-        img_a.save(out_path)
-        message = (
-            f"screenshot_diff: images are pixel-identical — no visible change.\n"
-            f"  Saved (copy of before): {out_path.resolve()}"
-        )
-        s.screenshots.append(
-            Screenshot(
-                path=str(out_path.resolve()),
-                name=safe_name,
-                step=f"diff: {before} vs {after}",
-                url=s.browser.current_url,
-            )
-        )
-        return [message, ImageArtifact(path=out_path)]
-
-    # Build a binary mask of changed pixels at the requested threshold.
-    grey = diff_img.convert("L")
-    mask = grey.point(lambda v: 255 if v > threshold else 0, mode="L")
-
-    # Composite a translucent red overlay onto the after image at the mask.
-    red_layer = Image.new("RGB", img_b.size, (255, 0, 0))
-    composite = Image.composite(red_layer, img_b, mask).convert("RGB")
-    # Blend back so changed regions are tinted, not solid red.
-    blended = Image.blend(img_b, composite, 0.5)
-
-    # Outline the overall bounding box for orientation.
-    draw = ImageDraw.Draw(blended)
-    draw.rectangle(bbox, outline=(255, 0, 0), width=3)
-
-    blended.save(out_path)
-
-    # Heuristic: how much of the image changed?
-    changed_pixels = sum(1 for px in mask.getdata() if px > 0)
-    total_pixels = mask.size[0] * mask.size[1]
-    pct = (changed_pixels / total_pixels) * 100 if total_pixels else 0
+    try:
+        bbox, pct = write_diff(read_rgb(before_path), read_rgb(after_path), threshold, out_path)
+    except Exception as exc:
+        return Rejection(f"screenshot_diff: failed to compare images: {exc}", ErrorCode.BACKEND)
 
     s.screenshots.append(
         Screenshot(
@@ -202,6 +149,13 @@ async def screenshot_diff(
             url=s.browser.current_url,
         )
     )
+
+    if bbox is None:
+        message = (
+            "screenshot_diff: images are pixel-identical — no visible change.\n"
+            f"  Saved (copy of before): {out_path.resolve()}"
+        )
+        return [message, ImageArtifact(path=out_path)]
 
     message = (
         f"screenshot_diff saved: {out_path.resolve()}\n"

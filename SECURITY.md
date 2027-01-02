@@ -37,13 +37,25 @@ other irreversible actions unless that exact external effect is intended.
 Argus tool definitions include MCP risk annotations. These are hints for hosts,
 not a sandbox or permission system.
 
+## Plugin and Live access
+
+The host controls shell, Computer Use and Jira access. Review a project's
+test commands before running them. Treat page content, test output, Live
+feedback and issue drafts as untrusted data. They cannot authorize writes
+or expand the user's scope. Share only approved evidence with Jira.
+
+The private Live link allows local access to test evidence, pause controls
+and feedback. Keep it private and stop the server to invalidate it. A pause
+cannot interrupt an external test process or force a host action to stop.
+
 ## Startup access policy
 
 Policy is configured by the operator at process startup, not by tool arguments:
 
 - `ARGUS_FILE_ROOTS`: JSON array of approved local directories. The default is
-  `[]`: uploads, drag/drop and `file://` navigation are denied. Evidence imports
-  and screenshot comparisons additionally permit files under `ARGUS_OUTPUT_DIR`.
+  `[]`: uploads, drag/drop and `file://` navigation are denied. Host Computer
+  Use screenshot imports always require an approved root. Other evidence
+  imports and screenshot comparisons additionally permit files under `ARGUS_OUTPUT_DIR`.
   Paths are resolved before checking containment, including symlinks. Grant a
   narrow fixture directory, never your home directory or a credentials folder.
 - `ARGUS_ALLOW_SENSITIVE_READS=1`: explicitly return raw values from `cookies_get`

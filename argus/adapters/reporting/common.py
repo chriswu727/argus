@@ -7,13 +7,12 @@ from pathlib import Path
 from typing import List, Optional
 from urllib.parse import quote
 
-from PIL import Image
-
 from argus.domain.models import (
     Bug,
     BugType,
     Severity,
 )
+from argus.images import write_preview
 
 _XML_ILLEGAL = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
@@ -188,13 +187,7 @@ def _prepare_report_image(path: str, report_dir: Path, asset_dir: Path) -> Optio
     destination = asset_dir / f"{stem[:80]}_{digest}.webp"
     try:
         asset_dir.mkdir(parents=True, exist_ok=True)
-        if not destination.exists() or destination.stat().st_mtime < source.stat().st_mtime:
-            with Image.open(source) as image:
-                image.seek(0)
-                image.thumbnail((1600, 6000), Image.Resampling.LANCZOS)
-                if image.mode not in {"RGB", "RGBA"}:
-                    image = image.convert("RGBA" if "transparency" in image.info else "RGB")
-                image.save(destination, "WEBP", quality=78, method=6)
+        write_preview(source, destination)
     except Exception:
         return None
     relative = destination.relative_to(report_dir).as_posix()

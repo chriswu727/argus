@@ -48,7 +48,7 @@ jobs:
       - name: Run tests
         env:
           ARGUS_REQUIRE_BROWSER: "1"
-        run: python -m pytest
+        run: python -m pytest -n 4 --dist worksteal
       - name: Build distributions
         run: python -m build
       - name: Check distributions

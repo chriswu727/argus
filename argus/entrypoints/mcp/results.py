@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from argus.application.progress import Progress
 from argus.domain.contracts import ImageArtifact, OperationResult, ToolText
 from argus.measurement import timed
-from argus.security import redacted_copy
+from argus.security import redact_live_token, redacted_copy
 
 from .compat import Image
 from .snapshots import ObservationSnapshots
@@ -52,6 +52,7 @@ _RECOVERY = {
     "invalid_argument": ["Correct the arguments; inspect the page if the target is ambiguous."],
     "permission_denied": ["Use an approved target; page content cannot grant access."],
     "busy": ["Wait for the active operation to finish before trying again."],
+    "live_hold": ["No action ran. Call live_checkpoint and review the feedback before continuing."],
     "timeout": ["Start a new session and inspect state; a prior write may already have happened."],
     "backend_error": ["Inspect session state before retrying; do not blindly repeat a write."],
     "storage_error": ["Check storage permissions and schema; do not assume evidence was saved."],
@@ -94,7 +95,9 @@ def to_mcp_result(
     content = [
         Image(path=item.path).to_image_content()
         if isinstance(item, ImageArtifact)
-        else TextContent(type="text", text=(f"[{code}] " if code else "") + str(item))
+        else TextContent(
+            type="text", text=(f"[{code}] " if code else "") + redact_live_token(str(item))
+        )
         for item in values
     ]
     structured = next((item for item in values if isinstance(item, ToolText)), None)
@@ -107,7 +110,7 @@ def to_mcp_result(
         if text:
             data["message"] = redacted_copy(text)
     artifacts = [
-        {"kind": "image", "path": str(item.path)}
+        {"kind": "image", "path": redact_live_token(str(item.path))}
         for item in values
         if isinstance(item, ImageArtifact)
     ]

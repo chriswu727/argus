@@ -15,8 +15,11 @@ def test_release_metadata_stays_in_sync():
     version = project["project"]["version"]
 
     assert project["project"]["requires-python"] == ">=3.11"
-    assert "Pillow>=13.0.0" in project["project"]["dependencies"]
-    assert "filelock>=4.2.4,<5" in project["project"]["dependencies"]
+    dependencies = project["project"]["dependencies"]
+    assert "pyvips>=3.2.0,<4" in dependencies
+    assert "pyvips-binary>=8.18.8,<9" in dependencies
+    assert not any(package.lower().startswith("pillow") for package in dependencies)
+    assert "filelock>=4.3.0,<5" in dependencies
 
     assert server["name"] == "io.github.chriswu727/argus"
     assert server["version"] == version
@@ -24,16 +27,15 @@ def test_release_metadata_stays_in_sync():
     assert server["packages"][0]["version"] == version
     assert project["project"]["scripts"]["argus-testing"] == "argus.mcp_server:main"
     assert project["project"]["urls"]["Homepage"] == server["websiteUrl"]
-    assert all(
-        term in project["project"]["description"].lower()
-        for term in ("testing mcp", "coding agents", "evidence", "persistence")
-    )
+    identity = "testing plugin for claude code and codex"
+    readme = (ROOT / "README.md").read_text()
+    for description in (project["project"]["description"], server["description"], readme):
+        assert all(term in description.lower() for term in (identity, "bugs", "evidence"))
+    assert "playwright" in project["project"]["description"].lower()
+    assert identity in server["title"].lower()
     assert len(server["description"]) <= 100
-    assert all(
-        term in server["description"].lower()
-        for term in ("testing mcp", "coding agents", "bugs", "evidence")
-    )
-    assert f"mcp-name: {server['name']}" in (ROOT / "README.md").read_text()
+    assert "MCP" in server["description"]
+    assert f"mcp-name: {server['name']}" in readme
     assert "chriswu727" in glama["maintainers"]
     from argus import __version__
     from argus.bootstrap import create_runtime
@@ -55,9 +57,24 @@ def test_usage_reference_covers_every_public_tool_profile():
     full_tools = set(mcp._tool_manager._tools)
 
     assert full_tools <= documented_tools
+    live = tool_names("web", live=True)
+    assert live <= documented_tools
+    assert f"of {len(live)} tools" in readme
     for profile in ("web", "advanced", "screen", "full"):
         assert re.search(rf"\| `{profile}` \| {len(tool_names(profile))} \|", readme), profile
     assert "uvx --from argus-testing argus-mcp" in readme
+
+
+def test_plugin_installation_and_live_are_consistent_across_guides():
+    for name in ("README.md", "llms-install.md", "docs/usage.md"):
+        guide = " ".join((ROOT / name).read_text().split())
+        assert "testing plugin for Claude Code and Codex" in guide
+        for host, command in (("claude", "install"), ("codex", "add")):
+            assert f"{host} plugin marketplace add chriswu727/argus" in guide
+            assert f"{host} plugin {command} argus-testing@argus" in guide
+        assert "ARGUS_LIVE_AUTO_OPEN=0" in guide and "Argus Live" in guide
+        assert "Computer Use" in guide and "Jira" in guide
+        assert "/argus-testing:test" in guide and "argus-test" in guide
 
 
 def test_release_documentation_is_current_and_english():

@@ -259,3 +259,15 @@ class ExplorationResult:
     timestamp: datetime = field(default_factory=datetime.now)
     run_id: str = field(default_factory=new_run_id)
     regression: Dict = field(default_factory=dict)
+    computer_use: Dict = field(default_factory=dict)
+    test_suites: list[dict] = field(default_factory=list)
+
+    @property
+    def computer_use_summary(self) -> dict:
+        if not self.computer_use:
+            return {}
+        return {
+            "provider": self.computer_use["provider"],
+            "source": self.computer_use["source"],
+            "step_count": len(self.computer_use["steps"]),
+        }

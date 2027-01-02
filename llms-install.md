@@ -1,35 +1,103 @@
-# Install Argus Testing MCP
+# Install Argus for Claude Code or Codex
 
-Argus helps coding agents test the apps they build: a local stdio MCP server
-that exercises real user journeys, finds bugs and verifies them with evidence. Install the published
-`argus-testing` package; do not clone the repository when the goal is MCP setup.
+Argus is a testing plugin for Claude Code and Codex. Test real user journeys,
+reproduce bugs and get reports with evidence. Each plugin includes a testing
+skill and launches the same local MCP engine.
 
-## Requirements
+The current release is 0.14.0. The 0.14.0 plugins pin `argus-testing==0.14.0`
+and start [Argus Live](docs/usage.md#argus-live-and-computer-use) with 33 tools.
+The standalone server uses the `web` profile with 29 tools unless Live is
+enabled. The four Live tools add Computer Use, feedback and project suite results.
+Set `ARGUS_LIVE_AUTO_OPEN=0` in the host environment to suppress the browser
+tab. Live remains available at the private URL printed to server stderr.
 
-- Python 3.11 or newer
-- [`uv`](https://docs.astral.sh/uv/) so the client can launch `uvx`
+## Install the published plugin
 
-The first session downloads the Playwright Chromium browser by itself (about
-150 MB, once). To fetch it ahead of time instead:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+make sure your host can find `uv` on its PATH. Run the commands for your
+host in a terminal. The plugin configures its own MCP server. Disable any
+duplicate manual Argus entry in that host.
+
+### Claude Code
 
 ```bash
-uvx --from argus-testing python -m playwright install chromium
+claude plugin marketplace add chriswu727/argus
+claude plugin install argus-testing@argus
 ```
 
-If the download is still running when the first `start_session` reaches its
-deadline, the tool says so; call `start_session` again a minute later. Set
-`ARGUS_AUTO_INSTALL_BROWSER=0` to turn the download off.
+Start a fresh Claude Code session and use `/argus-testing:test`.
 
-After an upgrade, a missing browser executable can mean the installed Chromium
-does not match Argus's resolved Playwright version. Install the matching browser
-with `uvx --from argus-testing python -m playwright install chromium`, then restart
-the MCP host. `uvx --from argus-testing argus-mcp --doctor` verifies the browser
-and report directory and prints the exact fix for anything missing.
+### Codex
 
-## MCP configuration
+```bash
+codex plugin marketplace add chriswu727/argus
+codex plugin add argus-testing@argus
+```
 
-Use this server entry in any client that accepts the standard `mcpServers`
-shape:
+Start a fresh Codex session and ask Codex to use the `argus-test` skill.
+
+## Test a journey
+
+Use a test account and an app you control. Replace the example address
+with your app's URL.
+
+> Test http://localhost:3000. Add two items to the basket, reload, and
+> compare the basket and checkout totals. Stop before placing an order.
+> Give me the steps, screenshots, verification results and HTML report path.
+
+Both skills can use the host's shell to run the project's existing test
+commands. For Computer Use, the host needs its own authorized controls.
+Jira creation requires your explicit request and the host's Jira tools.
+Keep drafts local when Jira is unavailable. Argus needs no Jira credentials.
+
+The plugins use `uv` to run Python 3.12. The first web session downloads
+Chromium once (about 150 MB). If `start_session` reports a download still
+in progress, wait a minute and retry. To prepare the matching browser
+ahead of time, run the following command.
+
+```bash
+uvx --python 3.12 --from argus-testing==0.14.0 --with playwright==1.66.1 python -m playwright install chromium
+```
+
+Set `ARGUS_AUTO_INSTALL_BROWSER=0` to disable automatic browser downloads.
+For Linux dependencies and browser troubleshooting, see the
+[setup reference](docs/usage.md#quick-start).
+
+## Verify the local engine
+
+Run these checks outside an Argus checkout without invoking a model. The first two
+show the installed package version and the tool list. The third checks
+stdio discovery and structured errors without opening a browser. The last
+checks Chromium and the report directory.
+
+```bash
+uvx --python 3.12 --from argus-testing==0.14.0 argus-mcp --version
+uvx --python 3.12 --from argus-testing==0.14.0 argus-mcp --live --list-tools
+uvx --python 3.12 --from argus-testing==0.14.0 python -m argus.install_check
+uvx --python 3.12 --from argus-testing==0.14.0 --with playwright==1.66.1 argus-mcp --doctor
+```
+
+These commands check the published package separately from the host.
+In your host, confirm that the plugin skill and tools such as `start_session`,
+`record_bug`, `regression_check` and `end_session` are available.
+Restart the host after an upgrade so it loads the new tool definitions.
+
+## Optional direct MCP setup
+
+For clients that need only the engine, choose one manual setup below.
+It requires `uvx` and Python 3.11 or newer. The following commands resolve
+the published package. Replace `argus-testing` with `argus-testing==0.14.0`
+to pin the runtime.
+
+```bash
+claude mcp add argus -- uvx --from argus-testing argus-mcp
+```
+
+```bash
+codex mcp add argus -- uvx --from argus-testing argus-mcp
+```
+
+For clients using `mcpServers`, use this configuration.
 
 ```json
 {
@@ -42,74 +110,7 @@ shape:
 }
 ```
 
-Equivalent client commands:
-
-```bash
-claude mcp add argus -- uvx --from argus-testing argus-mcp
-codex mcp add argus -- uvx --from argus-testing argus-mcp
-```
-
-For Cursor, use the standard JSON above or the one-click button in the
-[usage reference](docs/usage.md#quick-start).
-
-## Verify the installation
-
-The current release is 0.13.2. For reproducible setup, replace `argus-testing`
-with `argus-testing==0.13.2` in both installation and launch commands. Restart the MCP host after
-upgrading; a running server retains its loaded version and tool schema.
-
-Regenerate previously exported tests after upgrading. Journals from 0.12.1 and
-earlier lack complete verification conditions: preserve the old artifacts and
-re-record findings in a new report directory before using regression gates.
-See the [migration guidance](docs/usage.md#regression-gates-in-ci).
-
-Run:
-
-```bash
-uvx --from argus-testing argus-mcp --version
-uvx --from argus-testing argus-mcp --list-tools
-```
-
-The first command should report the current `argus-testing` version. The second
-should report the default `web` profile with 29 tools, including
-`start_session`, `observe`, `coverage_update`, `record_bug`, `regression_check`,
-and `end_session`.
-
-Then restart or refresh the MCP client and ask:
-
-> Test my app at http://localhost:3000 — find real bugs.
-
-## Optional profiles
-
-- `--tool-profile web` is the 29-tool default: the complete browser testing loop.
-  Add `--response-mode compact` for structured-result-aware hosts.
-- `--tool-profile advanced` adds network mocks, cookies and storage, tabs,
-  dialogs, waits, coordinate input, crawling, and link/performance probes (62 tools).
-- `--tool-profile screen` exposes 14 native macOS testing tools and requires
-  Screen Recording and Accessibility permissions.
-- `--tool-profile full` exposes all 78 browser and screen tools.
-- Earlier `agent` and `core` names still start the server but load `web`, so
-  their tool sets change (19 → 29 and 30 → 29 tools).
-
-Do not add `--unsafe` unless arbitrary page-context JavaScript execution is
-explicitly required and the target is trusted.
-
-For a host that consumes MCP `structuredContent`, add `--response-mode compact`
-to avoid duplicated prose for migrated testing tools. Keep the default
-`compatible` mode for older hosts. Add `--monitor-port 8765` for a read-only
-loopback dashboard; MCP phase notifications require host support.
-
-Version 0.9 also offers `--response-mode delta` for hosts that retain observation
-snapshots and validate their base IDs. Use `observe` to resynchronize after a
-missing base. Do not enable it for a host that ignores structured results or
-cannot retain state. It preserves verification outcomes and requested images;
-encoding savings do not establish model token savings.
-
-Run `uvx --from argus-testing python -m argus.install_check` for a no-model,
-no-browser check of installed metadata, product-version handshake, tool discovery
-and structured errors.
-
-Argus is useful when an agent needs evidence-linked journey coverage,
-persistence checks, independent reproduction receipts, or machine-readable
-regression results. It is not a guarantee of comprehensive testing or zero false
-positives. See the repository's evaluation methodology before quoting performance.
+See [tool profiles](docs/usage.md#tool-surface) for advanced browser
+and native macOS tools. If you have older journals or exported tests,
+read the [regression migration guide](docs/agent-protocol.md#regression-checks-and-migration)
+before using them in CI.

@@ -61,11 +61,34 @@ def _apply_tool_profile(profile: str) -> tuple[int, int]:
     return len(OPERATIONS), len(allowed)
 
 
+async def _open_live(started: asyncio.Event, url: str) -> None:
+    import webbrowser
+
+    await started.wait()
+    try:
+        if await asyncio.to_thread(webbrowser.open, url, new=2, autoraise=False):
+            return
+    except (OSError, webbrowser.Error):
+        pass
+    print(f"Argus Live (private): {url}", file=sys.stderr)
+
+
 async def serve(settings: Settings, profile: str) -> None:
     instance = create_runtime(settings)
     server = create_server(instance, profile)
     monitor = None
+    live = None
+    opener = None
     try:
+        if settings.live_port is not None and instance.live:
+            from argus.adapters.live import LiveServer
+
+            live = LiveServer(instance, settings.live_port)
+            await live.start()
+            if settings.live_open:
+                opener = asyncio.create_task(_open_live(instance.live.started, live.url))
+            else:
+                print(f"Argus Live (private): {live.url}", file=sys.stderr)
         if settings.monitor_port is not None:
             from argus.adapters.monitoring import Monitor
 
@@ -74,6 +97,11 @@ async def serve(settings: Settings, profile: str) -> None:
             print(f"Argus monitor: {monitor.url}", file=sys.stderr)
         await server.run_stdio_async()
     finally:
+        if opener:
+            opener.cancel()
+            await asyncio.gather(opener, return_exceptions=True)
+        if live:
+            await live.stop()
         await instance.shutdown()
         if monitor:
             await monitor.stop()
@@ -82,7 +110,13 @@ async def serve(settings: Settings, profile: str) -> None:
 def main() -> None:
     import os
 
-    parser = argparse.ArgumentParser(description="Argus QA MCP server")
+    import pyvips
+
+    # Do not retain screenshot pixels in the process-wide cache across MCP sessions.
+    pyvips.cache_set_max(0)
+    parser = argparse.ArgumentParser(
+        description="Local MCP server for the Argus testing plugin for Claude Code and Codex."
+    )
     parser.add_argument("--version", "-V", action="version", version=f"argus-testing {__version__}")
     parser.add_argument("--doctor", action="store_true")
     parser.add_argument("--unsafe", action="store_true", default=None)
@@ -93,6 +127,17 @@ def main() -> None:
         default=os.environ.get("ARGUS_TOOL_PROFILE") or "web",
     )
     parser.add_argument("--list-tools", action="store_true")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        default=None,
+        help="Open a private local Live page on the first test, including Computer Use tools",
+    )
+    parser.add_argument(
+        "--live-port",
+        type=int,
+        help="Enable Live without auto-open and print a private URL (0 chooses a free port)",
+    )
     parser.add_argument("--response-mode", choices=("compatible", "compact", "delta"))
     parser.add_argument(
         "--monitor-port", type=int, help="Enable local monitoring; 0 chooses a free port"
@@ -108,21 +153,23 @@ def main() -> None:
         from argus.doctor import main as doctor
 
         sys.exit(doctor(resolve_profile(args.tool_profile)))
-    if args.list_tools:
-        names = sorted(tool_names(args.tool_profile))
-        resolved = resolve_profile(args.tool_profile)
-        alias = f"; legacy name {args.tool_profile!r}" if resolved != args.tool_profile else ""
-        print(f"Argus tool profile: {resolved} ({len(names)} tools{alias})")
-        print("\n".join(names))
-        return
     try:
         settings = Settings.from_env(
             monitor_port=args.monitor_port,
+            live_port=args.live_port,
+            live_open=args.live,
             unsafe_eval=args.unsafe,
             response_mode=args.response_mode,
         )
     except ValueError as exc:
         parser.error(str(exc))
+    if args.list_tools:
+        names = sorted(tool_names(args.tool_profile, live=settings.live_port is not None))
+        resolved = resolve_profile(args.tool_profile)
+        alias = f"; legacy name {args.tool_profile!r}" if resolved != args.tool_profile else ""
+        print(f"Argus tool profile: {resolved} ({len(names)} tools{alias})")
+        print("\n".join(names))
+        return
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
     from argus.adapters.logging import configure_logging
 

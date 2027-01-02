@@ -1,6 +1,6 @@
 # Privacy
 
-Argus is a local-first testing tool. The project does not operate an Argus
+Argus is a testing plugin for Claude Code and Codex. The project does not operate an Argus
 cloud service, user account system, analytics endpoint, or telemetry collector.
 
 ## Data Argus handles
@@ -70,6 +70,11 @@ does not sanitize the separate application evidence described above.
 
 ## Where data can go
 
+- The host may run project test commands under its own permissions. These
+  commands can use configured external services. Review them before running.
+- An authorized Jira request uses the host's connected tools. Searches send
+  queries to Jira. Creating an issue shares the approved details with people
+  who can access that project. Argus does not store Jira credentials.
 - The MCP host and its configured model provider receive the Argus tool inputs
   and outputs that the host includes in a conversation. Their privacy terms
   apply independently of Argus.
@@ -106,6 +111,31 @@ State capsules intentionally contain raw cookies and browser storage. They use
 atomic writes, schema validation, owner-only files on POSIX, and a defensive
 `.gitignore`. They are not encrypted. They persist until explicitly deleted by
 the user; ordinary report cleanup does not remove them. Do not share them.
+
+## Argus Live
+
+The 0.14.0 plugins enable Live by default. Standalone MCP users opt in with
+`--live`. Anyone with the private link and local access can see
+session evidence, pause or pace a run and submit feedback. The page removes
+the token from the address bar and keeps it in tab session storage. The
+manual link or a fallback link can appear in host stderr logs. Keep the
+link out of chats and reports. Stop the MCP server to invalidate it.
+
+Live shows goals, findings, steps, feedback and available images. Suite
+names, counts and short failure examples from the host also appear in
+Live and the reports. Keep private data out of test names. The timeline
+retains up to 60 steps and 24 MiB of frames in memory until the next run
+or shutdown. A submitted note and its selected frame become local report
+evidence. The host receives the note and any local evidence path at a
+checkpoint. Depending on the host, this may share information with a model.
+Common web inputs are masked in Live previews. Other page content, custom
+fields, native screen captures and host images can still contain secrets.
+Use test accounts and omit typed values from action descriptions.
+
+Host image imports require an approved directory in `ARGUS_FILE_ROOTS`.
+Argus saves a normalized PNG under the run's screenshots directory.
+Drafting an issue in Live does not send it to Jira. Clipboard contents
+and downloads remain outside Argus report cleanup.
 
 ## Optional local monitor and diagnostic logs
 

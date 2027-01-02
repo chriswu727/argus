@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from dataclasses import fields, is_dataclass, replace
 from enum import Enum
 from urllib.parse import unquote
@@ -67,6 +68,17 @@ _RE_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]+")
 _RE_BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/\-]+=*")
 _RE_AUTH_HEADER = re.compile(r"(?i)(authorization[\"']?\s*[:=]\s*[\"']?[a-z]+\s+)[^\s\"']+")
 
+# Live credentials also appear in fragments, where ordinary query-key redaction cannot see them.
+_RE_LIVE_TOKEN = re.compile(r"argus_live_[A-Za-z0-9_-]{43}")
+
+
+def new_live_token() -> str:
+    return "argus_live_" + secrets.token_urlsafe(32)
+
+
+def redact_live_token(text: str) -> str:
+    return _RE_LIVE_TOKEN.sub("[redacted]", text)
+
 
 _SENSITIVE_HEADERS = {
     "cookie",
@@ -90,6 +102,7 @@ def _redact(text: str) -> str:
     """
     if not text:
         return text
+    text = redact_live_token(text)
     if "content-disposition:" in text.lower() and "form-data;" in text.lower():
         return "[redacted multipart body]"
     if text.lstrip().startswith(("{", "[")):
@@ -137,7 +150,10 @@ def redacted_copy(value):
         )
     if isinstance(value, dict):
         return {
-            k: "[redacted]" if is_secret_key(str(k)) else redacted_copy(v) for k, v in value.items()
+            redact_live_token(k) if isinstance(k, str) else k: (
+                "[redacted]" if is_secret_key(str(k)) else redacted_copy(v)
+            )
+            for k, v in value.items()
         }
     if isinstance(value, list):
         return [redacted_copy(item) for item in value]

@@ -29,8 +29,23 @@ def render_junit(r: ExplorationResult) -> str:
             "time": f"{r.duration_seconds or 0:.1f}",
         },
     )
-    if r.regression:
+    if r.regression or r.computer_use or r.test_suites:
         properties = ET.SubElement(suite, "properties")
+        # Keep the runner's own JUnit cases authoritative when CI ingests both files.
+        for index, result in enumerate(r.test_suites, 1):
+            for key, value in result.items():
+                if key == "failures":
+                    value = "\n".join(value)
+                ET.SubElement(
+                    properties,
+                    "property",
+                    {"name": f"host_suite_{index}_{key}", "value": str(value)},
+                )
+        for key, value in r.computer_use_summary.items():
+            ET.SubElement(
+                properties, "property", {"name": f"computer_use_{key}", "value": str(value)}
+            )
+    if r.regression:
         ET.SubElement(
             properties,
             "property",

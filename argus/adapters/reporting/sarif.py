@@ -98,6 +98,10 @@ def render_sarif(r: ExplorationResult) -> str:
         if regression
         else {}
     )
+    if r.test_suites:
+        run_properties["test_suites"] = r.test_suites
+    if r.computer_use:
+        run_properties["computer_use"] = r.computer_use_summary
     doc = {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",

@@ -246,9 +246,51 @@ def render_html(
     # After a recheck, "no bugs" would contradict a known bug that is still
     # present: say what is true, that this session recorded nothing new.
     findings_label = "New Findings" if r.regression else "Bugs Found"
+    suites_section = ""
+    if r.test_suites:
+        rows = ""
+        for suite in r.test_suites:
+            examples = "<br>".join(_esc(name) for name in suite["failures"])
+            counts = "".join(
+                f"<td>{suite[key]}</td>" for key in ("passed", "failed", "errors", "skipped")
+            )
+            rows += (
+                f"<tr><td>{_esc(suite['name'])}</td><td>{_esc(suite['status'])}</td>"
+                f"{counts}<td>{examples or '—'}</td></tr>"
+            )
+        suites_section = (
+            "<h2>Project tests</h2>"
+            '<p class="cb">Latest counts reported by the host for each suite. '
+            "A completed run can include failures.</p>"
+            '<div class="rw"><table class="rt"><tr><th>Suite</th><th>Run state</th>'
+            "<th>Passed</th><th>Failed</th><th>Errors</th><th>Skipped</th>"
+            f"<th>Failure examples</th></tr>{rows}</table></div>"
+        )
+    host_section = ""
+    if r.computer_use:
+        provider = _esc(r.computer_use["provider"].title())
+        rows = "".join(
+            f"<tr><td>{_esc(str(step['step']))}</td><td>{_esc(str(step.get('live_step_id', '—')))}</td>"
+            f"<td>{_esc(step['action'])}</td>"
+            f"<td>{_esc(step['outcome'])}</td></tr>"
+            for step in r.computer_use["steps"]
+        )
+        host_section = (
+            f"<h2>Computer Use · {provider}</h2>"
+            '<p class="cb">The host reported these actions and outcomes. '
+            "Argus did not independently verify them.</p>"
+        )
+        if rows:
+            host_section += (
+                '<div class="rw"><table class="rt"><tr><th>Host step</th><th>Live step</th>'
+                "<th>Action</th>"
+                f"<th>Observed outcome</th></tr>{rows}</table></div>"
+            )
+        else:
+            host_section += '<p class="nn">No Computer Use steps reported.</p>'
     if r.bugs:
         no_bugs = ""
-    elif r.regression:
+    elif r.regression or r.computer_use or r.test_suites:
         # Neutral, not the green all-clear: a known bug may still be present.
         no_bugs = '<p class="nn">No new findings recorded in this session.</p>'
     else:
@@ -394,6 +436,8 @@ li{{margin:.2rem 0}}
 <div class="s"><div class="sv2">{len(r.pages_visited)}</div><div class="sl">Pages Visited</div></div>
 <div class="s"><div class="sv2">{len(r.screenshots)}</div><div class="sl">Screenshots</div></div>
 </div>
+{suites_section}
+{host_section}
 {coverage_section}
 {regression_html}
 <h2>{"New Findings" if r.regression else "Bugs"} ({len(r.bugs)})</h2><div class="sm">{summary}</div>

@@ -4,10 +4,14 @@ an error/logged-out page)."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from pathlib import Path
 
+import pyvips
+
 import argus.mcp_server as m
+from argus.adapters.reporting.common import _prepare_report_image
 from argus.adapters.reporting.reporter import Reporter
 from argus.domain.models import (
     Bug,
@@ -17,6 +21,7 @@ from argus.domain.models import (
     Screenshot,
     Severity,
 )
+from argus.images import read_rgb
 from tests.conftest import make_page_state
 
 
@@ -532,10 +537,9 @@ def test_machine_readable_export_json_and_junit():
 
 
 def test_generated_report_uses_lightweight_preview_assets(tmp_path):
-    from PIL import Image
-
     screenshot = tmp_path / "large screenshot.png"
-    Image.effect_noise((1200, 900), 100).convert("RGB").save(screenshot)
+    noise = pyvips.Image.gaussnoise(1200, 900, sigma=100, mean=128, seed=42)
+    screenshot.write_bytes(noise.cast("uchar").colourspace("srgb").pngsave_buffer())
     result = ExplorationResult(
         url="http://x",
         bugs=[],
@@ -558,11 +562,24 @@ def test_generated_report_uses_lightweight_preview_assets(tmp_path):
     assert report.stat().st_size < 100_000
 
 
-def test_portable_report_still_supports_single_file_images(tmp_path):
-    from PIL import Image
+def test_screen_and_report_read_new_bytes_at_reused_paths(tmp_path):
+    source = tmp_path / "frame.png"
+    image = pyvips.Image.black(20, 18)
+    captures = []
+    for color in ([255, 0, 0], [0, 255, 0]):
+        source.write_bytes(image.new_from_image(color).pngsave_buffer())
+        os.utime(source, (1000, 1000))
+        captures.append(read_rgb(source))
+        preview = _prepare_report_image(str(source), tmp_path, tmp_path / "assets")
+        actual = read_rgb(tmp_path / preview)(0, 0)
+        assert all(abs(value - expected) < 6 for value, expected in zip(actual, color))
+    source.unlink()
+    assert captures[0](0, 0) == [255, 0, 0] and captures[1](0, 0) == [0, 255, 0]
 
+
+def test_portable_report_still_supports_single_file_images(tmp_path):
     screenshot = tmp_path / "portable.png"
-    Image.new("RGB", (40, 40), "red").save(screenshot)
+    screenshot.write_bytes(pyvips.Image.black(40, 40).new_from_image([255, 0, 0]).pngsave_buffer())
     result = ExplorationResult(
         url="http://x",
         bugs=[],
