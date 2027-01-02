@@ -1,5 +1,16 @@
 # Changelog
 
+## Plugin updates - 2027-01-02 (0.14.0)
+
+- Claude Code and Codex now launch Argus Live with 33 tools. Both plugins
+  pin the 0.14.0 runtime and its dependencies in matching lockfiles.
+- Both skills guide the host through existing test suites, Playwright
+  journeys and authorized Computer Use. The final summary groups findings
+  by impact and lists failures and gaps in coverage.
+- Review local Jira drafts in Live or authorize the host to search for
+  duplicates, create issues and verify the returned keys.
+- Fix the skill description so Claude Code reads the testing instructions.
+
 ## 0.14.0 - 2027-01-02
 
 - Replace Pillow with pyvips and its binary distribution for screenshot

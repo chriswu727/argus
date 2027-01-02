@@ -47,6 +47,7 @@ def test_plugin_pins_the_published_runtime_and_safe_profile():
                     "argus-mcp",
                     "--tool-profile",
                     "web",
+                    "--live",
                 ],
             }
         }
@@ -113,7 +114,7 @@ def test_plugin_documents_local_execution_and_privacy():
 
 
 @pytest.mark.asyncio
-async def test_plugin_launch_command_handshake(tmp_path):
+async def test_plugin_launch_command_handshake(tmp_path, live_environment, exercise_live):
     project = tomllib.loads((BUNDLE / "pyproject.toml").read_text())["project"]
     config = json.loads((BUNDLE / ".mcp.json").read_text())["mcpServers"]["argus"]
     config["args"] = [
@@ -127,7 +128,7 @@ async def test_plugin_launch_command_handshake(tmp_path):
             for key, value in os.environ.items()
             if key.upper() in _NETWORK_ENV or key.startswith("UV_")
         }
-        config["env"] = {**network, "VIRTUAL_ENV": str(tmp_path / "host-venv")}
+        config["env"] = {**network, **live_environment, "VIRTUAL_ENV": str(tmp_path / "host-venv")}
         config["cwd"] = str(tmp_path)
         async with stdio_client(StdioServerParameters(**config)) as (read, write):
             async with ClientSession(read, write) as client:
@@ -135,7 +136,7 @@ async def test_plugin_launch_command_handshake(tmp_path):
                 assert initialized.serverInfo.name == "argus"
                 assert initialized.serverInfo.version == project["version"]
                 tools = (await client.list_tools()).tools
-                assert len(tools) == 29
+                assert len(tools) == 33
                 assert {"start_session", "regression_check", "get_errors", "export_test"} <= {
                     tool.name for tool in tools
                 }
@@ -143,6 +144,7 @@ async def test_plugin_launch_command_handshake(tmp_path):
                 result = await client.call_tool("observe", {})
                 assert result.isError
                 assert result.structuredContent["error_code"] == "no_session"
+                await exercise_live(client, "claude")
         assert not (tmp_path / "host-venv").exists()
         assert not (BUNDLE / ".venv").exists()
 

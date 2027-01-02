@@ -1,137 +1,162 @@
-# Argus — Testing for Coding Agents
+# Argus for Claude Code
 
-Argus helps coding agents test the apps they build: exercise real user journeys,
-find bugs, and verify them with evidence. This plugin connects Claude to the local
-Argus MCP server. Its 29-tool web profile covers exploration, interaction,
-verification, findings, reports, regression checks, and Playwright test export.
+Argus is a testing plugin for Claude Code and Codex. Ask Claude to test a
+real user journey, reproduce suspected bugs and give you a report with
+steps, screenshots and verification results.
 
-This is a project-maintained plugin, not an Anthropic product. Providing this
-package does not mean it has been accepted into Anthropic's directory.
-Plugin 0.13.2 includes Argus 0.13.2, which downloads Chromium on first use.
+## Install Argus
 
-## Requirements and setup
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and make
-`uv` available to the application that starts Claude. The launcher selects Python
-3.12 and runs the exact published `argus-testing==0.13.2` release from the bundled
-`uv.lock`, which pins dependency versions, sources, and hashes. It refuses to run
-if the project and lockfile disagree. `uv run --isolated` creates a temporary
-environment for each server process and removes it on normal exit. Downloads
-are reused from uv's cache, but each start assembles a fresh environment. The
-launcher does not set environment variables, change package indexes, or write
-a virtual environment into the installed plugin files. It does not reuse the
-host's active environment.
-
-The first testing session downloads the matching Chromium browser by itself
-(one time, about 150 MB). To have everything in place before starting Claude
-with the plugin for the first time, warm uv's cache and install the browser
-ahead; this is optional and works from any directory:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+make sure Claude Code can find `uv` on its PATH. Run these commands in a terminal.
 
 ```bash
-uvx --python 3.12 --from argus-testing==0.13.2 --with playwright==1.64.1 python -m playwright install chromium
+claude plugin marketplace add chriswu727/argus
+claude plugin install argus-testing@argus
 ```
 
-The first plugin start otherwise downloads Python 3.12 and the locked
-dependencies (a few hundred megabytes unpacked) before the MCP handshake, which
-can outlast the client's startup wait on a slow connection. The warm-up pins
-Argus and Playwright; uv resolves the other dependencies afresh rather than from
-the plugin's `uv.lock`, so they usually, but not always, match it. A warm cache
-therefore usually removes most of the first-start download. If the first connection still times
-out, start Claude with a longer startup timeout in milliseconds, for example
-`MCP_TIMEOUT=120000 claude`. Linux may also need Playwright's system
-dependencies; see the [installation guide](https://github.com/chriswu727/argus#quick-start).
-Starting the plugin never downloads a browser; the first testing session does.
-If that download fails, `/argus-testing:test` installs Chromium from the
-plugin's own locked environment and tries again.
+These commands install `argus-testing` from the Argus project’s GitHub marketplace.
+Start a fresh Claude Code session. The plugin configures the local MCP server
+for you. If you already have a manual Argus MCP entry, disable it to avoid
+loading two copies.
 
-Install the plugin from this repository's marketplace (Claude Code 2.1.275 or
-later):
+## Test a journey
 
+In Claude Code, try the following command on a test app you control.
+
+```text
+/argus-testing:test http://localhost:3000 Add two items to the basket. Compare the basket and checkout totals. Stop before placing an order.
 ```
+
+You can also describe a feature in plain language. The skill guides Claude
+to find your app's address, try the flow in a browser and recheck symptoms
+such as a saved change disappearing after a reload. Use test accounts and
+data you can change. Replaying a journey can repeat writes.
+
+The report separates reproduced bugs from observations, failed attempts to
+reproduce a symptom and inconclusive checks. It also shows which goals were
+blocked or left unfinished. Ask Claude for the HTML report path. Argus also
+writes JSON, JUnit and SARIF reports.
+
+- **After a fix**, ask Claude to recheck the local regression journal with
+  `regression_check`. An empty journal means there were no saved checks to run.
+- **To keep a Playwright test**, ask for an export before the session ends.
+  Argus can export findings verified by a fresh-load text check. Run the
+  test against the buggy version to confirm it fails before using it in CI.
+
+## Include your existing tests
+
+> Run the project's checkout tests and check the same flow in a browser.
+> Give me one summary ordered by impact. Include failures and gaps.
+
+Claude looks for test commands in your repository and runs relevant,
+authorized suites using its terminal. These may include pytest, Jest,
+Vitest, Playwright or Cypress. The summary includes commands, pass and
+failure counts, errors, skips, blocked work and any command failures.
+It links related findings while distinguishing a failing test from a bug
+reproduced in the browser. You can also request a UI-only review.
+
+## Argus Live
+
+The **0.14.0** plugin starts the local server with `--live` by default.
+It exposes 33 tools, including the 29 Web tools. The first successful
+session opens a private timeline on `127.0.0.1`. Keep the link private.
+Pause before the next action, advance one step at a time, pin feedback
+to a screenshot or save an editable issue draft locally. Sending a note
+adds it to the report and shares it with the agent at its next checkpoint.
+
+> Use your own Computer Use tools to walk through checkout in Argus Live.
+> Compare the basket and checkout totals. Stop before placing an order.
+
+Claude needs its own authorized computer controls for this review. It reports
+each action and outcome to Argus and checks for pause before the next
+action. Screenshots are optional and must come from a directory approved
+in `ARGUS_FILE_ROOTS`. The report labels these as host observations.
+Use a separate Web session for independent verification.
+
+In an active Web or Computer Use session, `record_test_suite` lets Claude
+add suite counts and short failing test names to Live and the report.
+Claude runs the commands separately. Argus records the results as
+host-reported. [More about Live and Computer Use](https://github.com/chriswu727/argus/blob/main/docs/usage.md#argus-live-and-computer-use).
+
+To run headless, set `ARGUS_LIVE_AUTO_OPEN=0` in the server environment.
+Live stays enabled and prints a private URL to server stderr. To disable
+Live entirely, use a standalone MCP connection without `--live` and
+disable the plugin.
+
+## Jira issues
+
+Claude can use its connected Jira tools when you authorize filing in a
+specific site and project. For example, replace the site and project below
+with yours.
+
+> Search the SHOP project on our staging Jira site for the checkout bugs
+> you verified. Link duplicates and create one Bug for each new verified
+> issue. Include reproduction steps and expected and actual totals.
+> Leave attachments and assignments out.
+
+Claude checks the returned issue keys before reporting success. If a create
+request times out, it searches again and flags any uncertain result without
+retrying creation. If access or permission is missing, you get local Markdown
+drafts. Sharing links or attachments requires your permission.
+
+## Setup and troubleshooting
+
+In Claude Code 2.1.275 or later, you can also install the published plugin
+directly from the chat.
+
+```text
 /plugin install argus-testing --marketplace chriswu727/argus
 ```
 
-On earlier versions, add the marketplace first:
+For a single session from a checkout, run `claude --plugin-dir ./plugins/claude`.
+This loads the same locked runtime with Live enabled.
 
+The Claude Code and Codex plugins share the local Argus MCP engine.
+Claude Code runs Python 3.12 with `uv run --isolated` in a fresh temporary
+environment for each server process. uv reuses cached downloads and removes
+the environment on normal exit. The launcher leaves the host environment and
+plugin files alone.
+
+The published plugin uses `uv.lock` to pin `argus-testing==0.14.0` and its
+dependencies, including versions, sources and hashes. A lockfile mismatch
+stops startup. The first web test downloads Chromium once (about 150 MB).
+To reduce the initial wait, you can prepare the browser from any directory.
+
+```bash
+uvx --python 3.12 --from argus-testing==0.14.0 --with playwright==1.66.1 python -m playwright install chromium
 ```
-/plugin marketplace add chriswu727/argus
-/plugin install argus-testing@argus
-```
 
-To try a checkout for one session instead, run `claude --plugin-dir ./plugins/claude`.
-Do not install a second Argus MCP connection alongside this plugin: use either
-the plugin or a manual `claude mcp add` configuration.
+This command pins Argus and Playwright. uv resolves other dependencies
+separately, so the plugin may still need downloads. Linux may also require
+[Playwright system dependencies](https://github.com/chriswu727/argus/blob/main/docs/usage.md#quick-start).
+If the initial connection times out while uv downloads Python and the
+dependencies, try `MCP_TIMEOUT=120000 claude`. If the browser download fails,
+the `/argus-testing:test` skill includes a retry in the locked environment.
 
-Local MCP servers work in Claude Code and in Cowork sessions running on the
-user's computer. They do not execute in claude.ai web chat. This package does not
-provide a remote MCP endpoint or lifecycle hooks.
-
-## Test an application with `/argus-testing:test`
-
-Run `/argus-testing:test http://localhost:3000 checkout and saved settings`, or
-just ask Claude to test your app, to check a feature it finished, or to re-test
-after a fix. The skill finds the address from the conversation, the project's
-start script or a running dev server, turns the request into a few user
-journeys, runs them within a time budget, and rechecks symptoms on fresh
-loads. It handles the browser download, stale elements, slow pages, timeouts
-and a failed session itself, and asks you only for what it cannot get: a login
-it was not given, or a decision outside the task. It stays inside what you
-allowed and does not buy, send, publish or delete real data without your say.
-
-You get the journeys it tested, each bug with its impact, steps and evidence
-paths, grouped as verified, observed, not reproduced or inconclusive, and what
-was not finished and why. A run that finds nothing says so. After a fix it
-re-tests the earlier findings from Argus's journal with `regression_check`;
-you do not configure anything for that. A Playwright regression test file is
-exported only when you ask for one. Ask with the request: the file is written
-before the testing session closes, and a finding from a closed session has to
-be reproduced again before it can be exported.
-
-## Other example requests
-
-Ask the agent to test an application you are authorized to exercise, for example:
-"Test http://localhost:3000. Check saving, state after refresh, invalid input, and
-cross-page consistency. Report reproducible issues with evidence."
-
-Other example tasks, after starting your own application:
-
-- "Test the form at http://localhost:3000 with blank and invalid input. Check
-  that errors are useful and do not erase valid fields. Do not create real
-  accounts or send messages."
-- "Recheck the known findings for http://localhost:3000 using the existing
-  local regression journal. Do not repeat write actions without approval.
-  Distinguish still present, no longer reproduced, and inconclusive. An empty
-  journal is not evidence that the app is correct."
-
-The server supplies its testing protocol through `start_session`. It does not
-start a test merely because the plugin is installed. The agent must respect the
-user's scope and obtain authorization before consequential actions. A completed
-tool call is not proof that an application passed. Independent verification,
-agent observations, non-reproduction, and inconclusive checks remain distinct.
-
-The plugin does not enable native macOS screen control, arbitrary page JavaScript,
-or the optional monitoring port. Reports normally go to `./argus-reports` in the
-server's working directory; `ARGUS_OUTPUT_DIR` can override that location.
+Local MCP servers run on your computer in Claude Code and local Cowork
+sessions. They do not execute in claude.ai web chat. The Argus project
+maintains this plugin independently. Offering it here
+does not mean it has been accepted into Anthropic's directory.
 
 ## Privacy Policy
 
 The [Argus privacy policy](https://github.com/chriswu727/argus/blob/main/PRIVACY.md)
-covers data collection, storage, sharing, and retention. Argus has no operated
-cloud service or telemetry collector and does not call a model itself. Claude and
-its model provider receive the tool inputs and evidence included in a
-conversation, subject to their own policies. Tests contact the selected websites
-and the resources those sites load. Setup contacts uv's Python distribution
-sources, PyPI, and Playwright's browser download services.
+covers data collection, storage, sharing and retention. Argus runs locally
+without a model API key or telemetry service. Claude and its model provider
+receive tool inputs and evidence included in the conversation. Tests contact
+the target site and resources it loads. Setup may contact Python distribution
+servers, PyPI and Playwright's browser download services.
 
-Reports, screenshots, journals, and state capsules remain on the user's computer
-until removed. They may contain private application data. Capsules intentionally
-retain raw browser credentials and are not encrypted; do not share them. Report
-cleanup does not remove journals or capsules. Review artifacts before publishing.
+Reports and screenshots normally go under `./argus-reports` in the server's
+working directory. Set `ARGUS_OUTPUT_DIR` to choose another location.
+Review evidence for private data before sharing. Report cleanup leaves
+journals and state capsules in place. Capsules can contain unencrypted
+browser credentials. Keep them private.
 
 ## Documentation and support
 
-- [Testing protocol and tool reference](https://github.com/chriswu727/argus#readme)
-- [Security boundaries and private vulnerability reporting](https://github.com/chriswu727/argus/blob/main/SECURITY.md)
+- [Testing protocol](https://github.com/chriswu727/argus/blob/main/docs/agent-protocol.md)
+- [Security and private vulnerability reporting](https://github.com/chriswu727/argus/blob/main/SECURITY.md)
 - [Support and bug reports](https://github.com/chriswu727/argus/issues)
 
 Licensed under [MIT](https://github.com/chriswu727/argus/blob/main/LICENSE).
