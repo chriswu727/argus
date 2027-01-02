@@ -13,30 +13,49 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
 [![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Install](#quick-start) · [Argus Live](#argus-live) · [Reports and Jira](#reports-and-jira) · [Documentation](#documentation)
+[Install](#quick-start) · [Try the interactive demo](https://yichenwu.dev/projects/argus#argus-live) · [Sample report](https://yichenwu.dev/argus-demo/report.html) · [Documentation](#documentation)
 
 </div>
 
-Ask your agent to test a change. Argus guides it through your existing tests
-and real user journeys, helps it reproduce bugs, and gives you a prioritized
-list of fixes with evidence.
+Describe a workflow in plain English. Argus guides your agent through
+existing tests and new scenarios using Playwright or the agent’s own
+Computer Use tools. You can pause to investigate a failure as it happens,
+then turn a verified check into a regression test without scripting every
+scenario up front.
 
-> Run the cart tests, then try checkout at localhost:3000. Add two $12 items.
-> Does the subtotal stay at $24 after a reload and at checkout? Stop before
-> placing the order. Show me what failed and what you couldn't test.
+## Argus Live
 
-The plugin pairs a **testing skill** with a local **MCP server**. The skill
-guides the agent to choose relevant tests, predict the expected result before
-each change, check what actually persisted and investigate gaps. Argus Web
-drives Chromium through Playwright and saves the evidence. Your host supplies
-the model and permissions. No separate Argus account or API key is required.
+**Why did two notebooks ring up as one?** Here's a request you can give
+Claude Code or Codex on a sample store.
+
+> Run the cart tests, then open the store at `http://localhost:3000`.
+> Add two notebooks at `$12` each. Does the subtotal stay at `$24` through
+> checkout? Stop before placing the order. Show me what failed.
+
+Argus Live is a private, interactive page that streams browser actions,
+screenshots and test results in real time. Here the run is paused at step 6.
+The cart still shows **two items**, but the subtotal has fallen to **$12**.
+The green pin tells the agent exactly which amount to investigate.
+
+[![Argus Live paused at checkout. The timeline shows the cart and checkout steps. A note marks the incorrect subtotal beside the test results and reproduced finding.](https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-live.png)](https://yichenwu.dev/projects/argus#argus-live)
+
+**[Play the checkout demo](https://yichenwu.dev/projects/argus#argus-live)** · [Open the full screenshot](https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-live.png)
+
+Try pausing the replay, stepping from the cart to checkout and pinning a
+note to the subtotal. The replay runs in your browser and keeps notes local.
+
+In the recorded run, **two project tests passed and one failed**.
+Argus Web independently reproduced the incorrect subtotal on **two fresh
+page loads**. The resulting [Jira draft](#reports-and-jira) included the
+expected total, the observed amount and the steps to reproduce the bug.
 
 ## Quick start
 
-Install [uv](https://docs.astral.sh/uv/) and choose your host. The marketplace
-plugins include a testing skill and a locked runtime. Use **0.14.0** or
-newer for [Argus Live](#argus-live), project test results and Computer Use.
-Earlier plugin versions expose the standalone Web tools only.
+Install [uv](https://docs.astral.sh/uv/) and choose your coding agent.
+Both plugins install from GitHub and include a testing skill and a local
+MCP server with a locked runtime. Use **0.14.0** or newer for
+[Argus Live](#argus-live), project test results and Computer Use.
+No separate Argus account or API key is required.
 
 **[Claude plugin](plugins/claude)**
 
@@ -53,9 +72,13 @@ codex plugin add argus-testing@argus
 ```
 
 Start a fresh session. Run `/argus-testing:test` in Claude Code or ask Codex
-to use `argus-test` with the checkout prompt above. The first Web session
-downloads Chromium. Use a test account and disposable data because replaying
-a journey can repeat writes.
+to use `argus-test`. Adapt the [checkout prompt](#argus-live) to a test site
+you control. Use a test account and disposable data because replaying a
+journey can repeat writes.
+
+The first Web session downloads Chromium. Both plugins open Live on your
+machine when the first session starts. Set `ARGUS_LIVE_AUTO_OPEN=0` to
+keep Live available without opening a tab automatically.
 
 <details>
 <summary>Manual MCP setup for other workflows</summary>
@@ -78,33 +101,66 @@ installation. The server requires Python 3.11 or newer.
 | Method | What runs | What to look for |
 | --- | --- | --- |
 | Existing tests | Your agent uses the project's own commands, such as pytest, Jest, Vitest, Playwright or Cypress. | Failed assertions, skipped tests and setup errors. |
-| Argus Web | The agent works through a real browser, follows state across pages and rechecks specific symptoms. | A save that disappears on reload, an incorrect total or a broken recovery path. |
+| Argus Web | Argus drives Chromium through Playwright, follows state across pages and rechecks specific symptoms. | A save that disappears on reload, an incorrect total or a broken recovery path. |
 | Computer Use | Claude Code or Codex uses its own authorized controls and reports each action to Live. | What a person sees when clicking through the app. Observations can be rechecked separately in Web. |
 
 The agent can combine results from several passes in one summary. Runner
 support depends on the project's commands and the host's terminal access.
 Each Argus session writes its own report.
 
-## Argus Live
+**Try a Computer Use pass** with an agent that has permission to control
+your test browser.
 
-Both 0.14.0 plugins open a private local page when your first test starts.
-[Watch the test step by step](docs/usage.md#argus-live-and-computer-use). Slow it down, pause before the next action,
-or pin a note to the screenshot where the total changed. The agent receives
-the note at a checkpoint. The timeline also shows project test results as
-the host reports them.
+> Use Computer Use to change the quantity from two to one and back again.
+> Compare the visible subtotal after each click. Record the steps in Argus
+> Live and stop before placing an order.
 
-![Argus Live paused on checkout, with a pinned subtotal question and a timeline of screenshots](https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-live.png)
+The agent supplies its own controls and checks for feedback before each
+action. Live shows the reported steps and any screenshots the agent shares.
+Pause holds the next action. A test command already in progress continues
+to run. [How Live and Computer Use work](docs/usage.md#argus-live-and-computer-use)
 
-Set `ARGUS_LIVE_AUTO_OPEN=0` in your host environment to keep Live available
-without opening a browser tab. Computer Use requires the host's own tools. The host checks for pause before each
-action and may supply a screenshot. Live cannot interrupt a running command.
+## From a bug report to a regression test
+
+> Delete “Update API documentation.” Reload the page and check that the
+> task stays deleted.
+
+In this recorded Claude session, the app showed a success message and the
+task count dropped from three to two. Argus checked again on two fresh
+page loads. **The deleted task came back both times.**
+
+| The app reported success | The agent verified the failure |
+| --- | --- |
+| [![Task list with two remaining items and a Task deleted successfully toast](https://raw.githubusercontent.com/chriswu727/argus/main/assets/task-deleted.jpg)](https://yichenwu.dev/projects/argus#demo) | [![Claude reports the task reappeared on both fresh loads and starts exporting a Playwright test](https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-verification.jpg)](https://yichenwu.dev/argus-demo/report.html) |
+
+Argus exported the verified text check as a Playwright regression test.
+The runnable example adapts that test to two local fixtures. It catches
+the bug in the first and passes when the second saves the deletion.
+
+[Replay the session](https://yichenwu.dev/projects/argus#demo) · [Read the original report](https://yichenwu.dev/argus-demo/report.html) · [Download the Playwright example](https://yichenwu.dev/argus-demo/regression-test.py)
 
 ## Reports and Jira
 
-The agent groups related failures by user impact and calls out blocked or
-untested goals. Argus separates reproduced symptoms, observations, failed
-reproduction attempts and inconclusive checks. Each finding can include
-steps, expected and actual behavior, screenshots and a verification result.
+The agent groups related bugs by user impact and lists blocked or untested
+goals. Argus shows the evidence for each finding, including reproduction
+steps, screenshots and expected versus actual behavior. Reports distinguish
+reproduced bugs from observations, failed retries and inconclusive checks.
+
+<details>
+<summary>View the checkout issue draft</summary>
+
+**Checkout subtotal drops from `$24` to `$12`**
+
+High severity · Reproduced by Argus Web
+
+1. Open the bag with two notebooks priced at `$12` each.
+2. Confirm the bag shows a subtotal of `$24`.
+3. Click **Checkout** and compare the subtotal.
+
+The subtotal should stay at `$24`. Checkout shows `$12` even though both
+notebooks are still in the order.
+
+</details>
 
 - **Review** the [sample report](https://raw.githubusercontent.com/chriswu727/argus/main/assets/report.png). Argus writes HTML, JSON,
   JUnit and SARIF locally. Check screenshots and application data before sharing.
