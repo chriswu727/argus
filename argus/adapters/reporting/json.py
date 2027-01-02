@@ -36,6 +36,10 @@ def render_json(r: ExplorationResult) -> str:
         "summary": {"total": len(findings), "verified": verified, "by_severity": by_sev},
         "findings": findings,
     }
+    if r.test_suites:
+        doc["test_suites"] = r.test_suites
+    if r.computer_use:
+        doc["computer_use"] = r.computer_use
     if r.regression:
         # Rechecks of journaled findings, not new findings: summary.total does
         # not count them.

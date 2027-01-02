@@ -48,6 +48,8 @@ class Settings:
     cleanup_timeout: float = 10.0
     event_capacity: int = 512
     monitor_port: int | None = None
+    live_port: int | None = None
+    live_open: bool = False
     unsafe_eval: bool = False
     progress_notifications: bool = False
     response_mode: str = "compatible"
@@ -68,6 +70,12 @@ class Settings:
             raise ValueError("event_capacity must be between 1 and 100000")
         if self.monitor_port is not None and not 0 <= self.monitor_port <= 65535:
             raise ValueError("monitor_port must be between 0 and 65535")
+        if self.live_port is not None and not 0 <= self.live_port <= 65535:
+            raise ValueError("live_port must be between 0 and 65535")
+        if self.live_port and self.live_port == self.monitor_port:
+            raise ValueError("Live and monitor must use separate ports")
+        if self.live_open and self.live_port is None:
+            object.__setattr__(self, "live_port", 0)
         object.__setattr__(self, "output_dir", self.output_dir.expanduser().resolve())
 
     @classmethod
@@ -79,6 +87,8 @@ class Settings:
             "queue_timeout": float(env.get("ARGUS_QUEUE_TIMEOUT_S", "5")),
             "cleanup_timeout": float(env.get("ARGUS_CLEANUP_TIMEOUT_S", "10")),
             "event_capacity": int(env.get("ARGUS_EVENT_CAPACITY", "512")),
+            "live_port": int(env["ARGUS_LIVE_PORT"]) if env.get("ARGUS_LIVE_PORT") else None,
+            "live_open": env.get("ARGUS_LIVE", "").lower() in {"1", "true", "yes", "on"},
             "monitor_port": int(env["ARGUS_MONITOR_PORT"])
             if env.get("ARGUS_MONITOR_PORT")
             else None,
@@ -90,4 +100,13 @@ class Settings:
             "access": AccessPolicy.from_env(env),
         }
         values.update({k: v for k, v in overrides.items() if v is not None})
+        if values["live_open"] and env.get("ARGUS_LIVE_AUTO_OPEN", "1").lower() in {
+            "0",
+            "false",
+            "no",
+            "off",
+        }:
+            values["live_open"] = False
+            if values["live_port"] is None:
+                values["live_port"] = 0
         return cls(**values)

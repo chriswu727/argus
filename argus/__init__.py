@@ -1,4 +1,4 @@
-"""Argus — AI-powered exploratory QA agent."""
+"""Local runtime for the Argus testing plugin for Claude Code and Codex."""
 
 from pathlib import Path
 

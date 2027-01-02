@@ -5,13 +5,13 @@
     "url": "https://yichenwu.dev"
   },
   "metadata": {
-    "description": "Argus — testing for coding agents, maintained by the Argus project."
+    "description": "Argus is a testing plugin for Claude Code and Codex."
   },
   "plugins": [
     {
       "name": "argus-testing",
       "source": "./plugins/claude",
-      "description": "Testing for coding agents: exercise real user journeys, find bugs, and verify them with evidence."
+      "description": "Run project tests, follow user journeys in Argus Live and get bug reports with evidence."
     }
   ]
 }

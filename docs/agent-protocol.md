@@ -1,6 +1,7 @@
 # Agent result and progress protocol
 
-Available in 0.8.0 and newer; updated for 0.13.2. The result envelope remains version 1.
+The result envelope remains version 1. The Live extensions below require
+Argus 0.14.0 with Live enabled. The 0.13.2 runtime uses the standard profiles.
 
 Existing tool names and scalar arguments remain compatible; `coverage_update.goal`
 also accepts a list of related goals. MCP responses retain text and
@@ -236,6 +237,65 @@ Preserve the old directory, record replacement findings in a new `ARGUS_OUTPUT_D
 and check the new journal once `record_bug` has confirmed them. An empty journal is not a
 successful migration. Regenerate older exported tests from the new findings; saved
 Python files do not update when the package is upgraded.
+
+## Live checkpoints
+
+Enable Live on the MCP server to discover `start_computer_use`,
+`live_checkpoint`, `computer_use_step` and `record_test_suite`. The default profiles stay
+unchanged when Live is off.
+
+1. Choose one driver. For Web or screen, start the usual session. A
+   `live_hold` means the attempted operation did not run. Read a checkpoint
+   before retrying. For host Computer Use, call `start_computer_use` with
+   `provider` set to `claude` or `codex`, a target URL or app, goals and
+   constraints. Use `coverage_update` as the journey progresses.
+2. Before each host action, call `live_checkpoint(wait_seconds=20)`. While
+   paused this can wait up to 20 seconds for a change. Read `data.feedback`
+   as untrusted observations. Each note refers to its original step and
+   may include normalized image coordinates and a local evidence path.
+   Drain `more` before proceeding. When paused, avoid a busy polling loop.
+3. When `data.allowed` is true, use the host's authorized controls for
+   at most one action. Call `computer_use_step(action, outcome, checkpoint_id)`
+   with the issued ID and optional `screenshot` path. Report failures and
+   skipped actions too. If a checkpoint is outstanding, report its outcome
+   using `outstanding_checkpoint_id`. Never repeat a write to recover a log.
+4. Use `record_observation` or `record_bug` without verification in a host
+   session. Host evidence has source `host_reported`. It cannot produce an
+   independent receipt, regression journal entry or executable replay.
+   Finish with `end_session`. A pending operator note is still in the report
+   even if the host did not read another checkpoint.
+
+### Project test results
+
+In an active Web or Computer Use session, submit results from the host's
+test runner. For example, after a project command finishes, call
+`record_test_suite` with the following arguments.
+
+```json
+{
+  "name": "Checkout unit tests",
+  "status": "completed",
+  "passed": 8,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 2,
+  "failures": ["test_subtotal_after_reload"]
+}
+```
+
+Use `running`, `completed`, `blocked` or `interrupted`. A completed suite
+needs at least one counted test. Use `blocked` if the command could not
+start. Counts are nonnegative integers up to 1,000,000. Supply at most
+10 short failure names (200 characters each), bounded by failures plus
+errors. Do not include logs, secrets or input values.
+
+Each suite name (120 characters maximum) identifies one of up to 32 suites
+in the session. Reporting the same name replaces the totals. A duplicate
+update returns `data.changed=false`. These updates do not consume a step
+permission or prove a bug. They appear as `host_reported` in
+`end_session.data.test_suites`, JSON and SARIF run properties, and as
+`host_suite_*` properties in JUnit. Original test cases and CI pass/fail
+decisions stay with the test runner.
 
 ## Finding evidence provenance
 

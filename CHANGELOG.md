@@ -1,5 +1,34 @@
 # Changelog
 
+## Plugin updates - 2027-01-02 (0.14.0)
+
+- Claude Code and Codex now launch Argus Live with 33 tools. Both plugins
+  pin the 0.14.0 runtime and its dependencies in matching lockfiles.
+- Both skills guide the host through existing test suites, Playwright
+  journeys and authorized Computer Use. The final summary groups findings
+  by impact and lists failures and gaps in coverage.
+- Review local Jira drafts in Live or authorize the host to search for
+  duplicates, create issues and verify the returned keys.
+- Fix the skill description so Claude Code reads the testing instructions.
+
+## 0.14.0 - 2027-01-02
+
+- Replace Pillow with pyvips and its binary distribution for screenshot
+  comparison, desktop stability checks, host image imports and WebP previews.
+  This removes the dependency affected by CVE-2026-137940. Existing reports
+  stay readable. Host images must be static PNG, JPEG or WebP.
+- Require filelock 4.3.0 or newer so upgrades also replace affected 4.2.x
+  installations.
+- Use `--live` for the 33-tool web profile. Standalone MCP keeps its 29
+  default web tools. Set `ARGUS_LIVE_AUTO_OPEN=0` for a headless host.
+- Include host-reported project test counts and failure examples in the
+  Live timeline and reports. Generate a local Jira draft from a finding.
+- Add an opt-in Argus Live page with step previews, goal progress, pacing,
+  pause, single step, pinned feedback and downloadable Markdown issue drafts.
+- Support host-reported Claude and Codex Computer Use sessions with
+  per-action checkpoints, optional screenshot evidence and explicit
+  provenance in reports.
+
 ## Plugin updates - 2026-11-18 (0.13.2)
 
 - Claude plugin 0.13.2 and Codex plugin 0.13.2 pin the published Argus 0.13.2

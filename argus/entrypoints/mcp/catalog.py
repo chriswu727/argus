@@ -21,6 +21,7 @@ _READ_ONLY_TOOL_NAMES = frozenset(
 
 _DESTRUCTIVE_TOOL_NAMES = frozenset(
     {
+        "start_computer_use",
         "start_session",
         "click_what",
         "type_into",
@@ -70,6 +71,8 @@ _DESTRUCTIVE_TOOL_NAMES = frozenset(
 
 _CLOSED_WORLD_TOOL_NAMES = frozenset(
     {
+        "live_checkpoint",
+        "record_test_suite",
         "screenshot_diff",
         "record_observation",
         "screen_session_status",
@@ -80,6 +83,13 @@ _CLOSED_WORLD_TOOL_NAMES = frozenset(
         "end_session",
     }
 )
+
+LIVE_TITLES = {
+    "start_computer_use": "Start Host Computer Use Review",
+    "computer_use_step": "Record Host Computer Use Step",
+    "live_checkpoint": "Check Live Controls and Feedback",
+    "record_test_suite": "Record Host Test Suite Results",
+}
 
 _TOOL_TITLES = {
     "start_session": "Start Browser Test",

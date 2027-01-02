@@ -2022,6 +2022,20 @@ class BrowserDriver:
             return True
         return None if unscanned else False
 
+    async def live_frame(self) -> bytes:
+        size = self._page.viewport_size
+        if not size or size["width"] * size["height"] > 8_000_000:
+            return b""
+        fields = "input:not([type=hidden]),textarea,select,[contenteditable]:not([contenteditable=false])"
+        return await self._page.screenshot(
+            type="jpeg",
+            quality=70,
+            scale="css",
+            timeout=1200,
+            mask=[frame.locator(fields) for frame in self._page.frames],
+            mask_color="#555960",
+        )
+
     @timed("screenshot")
     async def screenshot(self, path: str, full_page: bool = False) -> str:
         Path(path).parent.mkdir(parents=True, exist_ok=True)

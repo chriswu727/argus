@@ -22,22 +22,23 @@ from argus.domain.models import (
 class Session:
     """Holds the state for one testing session.
 
-    A session has a `mode` of either "web" (BrowserDriver) or "screen"
-    (ScreenBackend). Tools that span both modes (record_bug,
-    end_session) check `mode`; tools that are mode-specific (observe
-    vs screen_observe) live as separate tools so the contract stays
-    honest about what each mode can do.
+    Web and screen sessions own their backends. In computer_use mode the
+    host owns the device and reports steps that Argus cannot replay.
     """
 
     def __init__(self):
         self.run_id = new_run_id()
-        self.mode: Optional[str] = None  # "web" | "screen" | None
+        self.mode: Optional[str] = None  # "web" | "screen" | "computer_use" | None
         self.review_mode: str = "exploratory"
         self.browser: Optional[BrowserPort] = None
         self.screen = None  # type: Optional["ScreenBackend"]
+        self.computer_use: str | None = None
+        self.computer_use_report: dict = {}
+        self.test_suites: list[dict] = []
         self.detector = Detector()
         self.bugs: List[Bug] = []
         self.observations: List[Observation] = []
+        self.live_observations: list[Observation] = []
         self.steps: List[str] = []
         # Index into self.steps marking where the *last* record_bug call
         # snapshotted from. Each Bug's reproducible steps are the delta
@@ -97,8 +98,12 @@ class Session:
         self._safety = None  # type: Optional["argus.screen.safety.SafetyState"]
 
     @property
+    def computer_use_steps(self) -> list[dict]:
+        return self.computer_use_report.get("steps", [])
+
+    @property
     def active(self) -> bool:
-        return self.browser is not None or self.screen is not None
+        return self.browser is not None or self.screen is not None or self.computer_use is not None
 
 
 def _require_session() -> Session:
