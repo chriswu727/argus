@@ -127,4 +127,8 @@ steps, expected and actual behavior, screenshots and a verification result.
 Argus is in alpha. The 34 seeded scenarios measure tool behavior under
 scripted steps. They do not predict how many bugs your agent will find.
 
+A fresh load reuses the current browser context.
+See [checking where data persisted](docs/usage.md#checking-where-data-persisted)
+for the storage boundary and how to verify account-wide persistence.
+
 Built by [Yichen Wu](https://github.com/chriswu727) · [yichenwu.dev](https://yichenwu.dev)

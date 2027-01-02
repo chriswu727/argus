@@ -80,16 +80,12 @@ async def _run_reproduction_check(
     steady 2/2 or 0/2; treat the receipt as confirming fresh-load presence,
     not as a flakiness measurement.
     We do NOT reset the fixture: that would wipe the agent's live session.
-    "Clean load" here is a fresh same-context reload — it re-reads
-    server-backed state (cookies/session persist, so auth survives) and any
-    active request mocks are suspended for the check. It does NOT clear
-    localStorage/sessionStorage by default: a symptom that lives purely in client
-    web storage can survive the reload, so an `expect=absent` claim against
-    client-only state may read present. This is the right boundary for the
-    common case (don't log the agent out), but it means the receipt proves
-    "server-backed truth", not "all client state cleared". Pass
-    verify["clear_storage"]=True to wipe client storage before the reload and
-    prove SERVER persistence (catches a "save" that only wrote localStorage).
+    A clean load here is a fresh navigation within the same browser context,
+    with active request mocks suspended. It can show either server-backed data
+    or state retained in this context. By default localStorage and
+    sessionStorage remain in place. Setting verify["clear_storage"]=True
+    clears those two stores on the target origin before reloading. Cookies,
+    IndexedDB and other browser storage can still affect what the page shows.
 
     Returns a receipt dict; never raises.
     """
@@ -138,8 +134,7 @@ async def _run_reproduction_check(
         )
         evidence["login_page"] = bool(login_page)
         if verify.get("clear_storage"):
-            # Opt-in: prove SERVER persistence by wiping client storage first, so
-            # a localStorage-only "save" doesn't survive the reload and certify.
+            # Remove values held in Web Storage before checking the same context.
             await s.browser.goto(nav_url)
             await s.browser.clear_client_storage()
         for _ in range(2):

@@ -1006,7 +1006,7 @@ async def test_verify_persistence_clear_storage_catches_localonly_save():
         # default reload keeps localStorage -> the local-only save reads persisted
         r1 = await vp(expect="present", target_text="STORED:MAGICVAL")
         assert "MATCH" in r1 and "MISMATCH" not in r1
-        # clear_storage proves SERVER persistence -> the local-only save is gone
+        # The localStorage value is gone when Web Storage is cleared.
         r2 = await vp(expect="present", target_text="STORED:MAGICVAL", clear_storage=True)
         assert "MISMATCH" in r2
     finally:

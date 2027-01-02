@@ -47,13 +47,13 @@ async def verify_persistence(
                 should be in after the fresh page load.
         target_text: The text or value you're checking for.
         after_url: Page to load and inspect. Defaults to the current URL.
-        clear_storage: When True, wipe localStorage/sessionStorage before the
-            reload so you test TRUE server persistence — a "Save" that only wrote
-            client storage will read absent (data would be lost on another
-            device/browser). Default False keeps client storage (proves
-            server-backed truth without logging out). Use True when the feature
-            is supposed to persist to a server/account. If clearing logs the app
-            out, the result is unreliable — re-check without it.
+        clear_storage: When True, clear localStorage and sessionStorage on the
+            target origin before the reload. The browser context, cookies,
+            IndexedDB and other storage stay in place. Default False keeps
+            localStorage and sessionStorage too. Use a separate browser context
+            or check the server response to distinguish server-backed data
+            from other browser state. If clearing logs the app out, establish
+            the test account's authentication before interpreting the result.
         expect_status: Optional HTTP status the fresh load should return, such
             as 404 for a deleted item's own page. Absence on an error or login
             page is otherwise inconclusive; presence is always reported.
