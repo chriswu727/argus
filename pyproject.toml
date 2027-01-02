@@ -1,7 +1,7 @@
 [project]
 name = "argus-testing"
 version = "0.14.0"
-description = "Testing plugin for Claude Code and Codex. Guide automated browser tests, verify bugs with evidence and export Playwright regression tests."
+description = "Testing plugin for Claude Code and Codex. Run project tests, follow Playwright and Computer Use in Argus Live, and report bugs with evidence."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -27,7 +27,7 @@ dependencies = [
     "rich>=13.0.0",
     "pyvips>=3.2.0,<4",
     "pyvips-binary>=8.18.8,<9",
-    "filelock>=4.2.4,<5",
+    "filelock>=4.3.0,<5",
     "starlette>=0.27,<2",
     "uvicorn>=0.31,<1",
     "typing-extensions>=4.9",

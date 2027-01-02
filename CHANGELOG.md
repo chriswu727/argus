@@ -6,6 +6,8 @@
   comparison, desktop stability checks, host image imports and WebP previews.
   This removes the dependency affected by CVE-2026-137940. Existing reports
   stay readable. Host images must be static PNG, JPEG or WebP.
+- Require filelock 4.3.0 or newer so upgrades also replace affected 4.2.x
+  installations.
 - Use `--live` for the 33-tool web profile. Standalone MCP keeps its 29
   default web tools. Set `ARGUS_LIVE_AUTO_OPEN=0` for a headless host.
 - Include host-reported project test counts and failure examples in the

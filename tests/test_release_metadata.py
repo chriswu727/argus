@@ -19,7 +19,7 @@ def test_release_metadata_stays_in_sync():
     assert "pyvips>=3.2.0,<4" in dependencies
     assert "pyvips-binary>=8.18.8,<9" in dependencies
     assert not any(package.lower().startswith("pillow") for package in dependencies)
-    assert "filelock>=4.2.4,<5" in project["project"]["dependencies"]
+    assert "filelock>=4.3.0,<5" in dependencies
 
     assert server["name"] == "io.github.chriswu727/argus"
     assert server["version"] == version
