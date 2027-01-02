@@ -24,6 +24,21 @@ from .verification import (
     _looks_logged_out,
 )
 
+_HOST_EVIDENCE = (
+    "Computer Use evidence is host-reported. For independent verification, "
+    "start a separate web session and inspect the symptom without repeating writes."
+)
+
+
+def _host_screenshot(s: Session, requested: str) -> str | None | Rejection:
+    if requested == "skip":
+        return None
+    if requested in ("auto", "", None):
+        return s.computer_use_steps[-1]["screenshot"] if s.computer_use_steps else None
+    if any(shot.path == requested for shot in s.screenshots):
+        return requested
+    return Rejection("Use auto, skip or a screenshot previously imported with computer_use_step.")
+
 
 async def record_bug(
     title: str,
@@ -82,6 +97,9 @@ async def record_bug(
             f"Use one of: {', '.join(_SEVERITY_BY_NAME)}."
         )
     sev = _SEVERITY_BY_NAME[sev_key]
+    host = s.mode == "computer_use"
+    if host and (verify is not None or finding_id):
+        return Rejection(_HOST_EVIDENCE)
     if finding_id:
         return await _recheck_finding(s, finding_id, title, sev, evidence, verify)
 
@@ -140,6 +158,8 @@ async def record_bug(
         steps = list(s.steps[s._steps_since_last_bug :])
     if ev.get("url"):
         url = ev["url"]
+    elif host:
+        url = s.url or ""
     elif s.mode == "web" and s.browser is not None and s.browser.has_page:
         url = s.browser.current_url
     elif s.mode == "screen" and s.screen is not None and s.screen.app_name:
@@ -165,6 +185,15 @@ async def record_bug(
     # genuinely distinct findings are never merged.
     dup = _near_duplicate(title, description, s.bugs)
     if dup is not None:
+        if host:
+            return ToolText(
+                "Not recorded: duplicate Computer Use finding.",
+                {
+                    "recorded": False,
+                    "reason": "duplicate",
+                    "duplicate_of": f"{s.run_id}:{s.bugs.index(dup) + 1}",
+                },
+            )
         return ToolText(
             f"Not recorded — near-duplicate of an already-logged finding: "
             f"{dup.title!r}. To attach a receipt, call record_bug with its finding_id, "
@@ -184,6 +213,8 @@ async def record_bug(
     if verify is None and (
         ev.get("target_text") or ev.get("target") or ev.get("expect_status") is not None
     ):
+        if host:
+            return Rejection(_HOST_EVIDENCE)
         verify = {
             "expect": (ev.get("expect") or "present"),
             "target_text": ev.get("target_text") or ev.get("target"),
@@ -213,7 +244,11 @@ async def record_bug(
     screenshot_path: Optional[str] = None
     screenshot_label = None
     warnings = [*([type_warning] if type_warning else []), *goal_warnings]
-    if screenshot_directive != "skip":
+    if host:
+        screenshot_path = _host_screenshot(s, screenshot_directive)
+        if isinstance(screenshot_path, Rejection):
+            return screenshot_path
+    elif screenshot_directive != "skip":
         if screenshot_directive and (
             "/" in screenshot_directive or screenshot_directive.endswith(".png")
         ):
@@ -404,6 +439,8 @@ async def record_bug(
                 out.append(f"  reproduction: INCONCLUSIVE — {receipt['reason']}")
             else:
                 out.append(f"  reproduction: check errored — {receipt.get('error', 'unknown')}")
+    elif host:
+        out.append("  " + _HOST_EVIDENCE)
     else:
         # No receipt: nudge toward one for the (common) text-checkable case so
         # the precision moat actually engages — a weaker agent won't otherwise.
@@ -424,6 +461,8 @@ async def record_bug(
         "shows while the bug is there, not what it should show). Use fresh loads "
         "for persistence failures; do not repeat writes to force confirmation."
     )
+    if host:
+        next_action = _HOST_EVIDENCE
     if suggested:
         # Offered, never applied: whether this finding is that failure is the
         # caller's claim to make. Its words are not read to decide it.
@@ -445,6 +484,7 @@ async def record_bug(
         {
             "recorded": True,
             "finding_id": finding_id,
+            **({"source": "host_reported", "provider": s.computer_use} if host else {}),
             "evidence_status": "observed" if receipt is None else code,
             "verdict": code,
             "receipt": receipt,
@@ -679,7 +719,11 @@ async def record_observation(
         url = s.url or ""
 
     screenshot_path: Optional[str] = None
-    if screenshot == "skip":
+    if s.mode == "computer_use":
+        screenshot_path = _host_screenshot(s, screenshot)
+        if isinstance(screenshot_path, Rejection):
+            return screenshot_path
+    elif screenshot == "skip":
         pass
     elif screenshot in ("auto", "", None):
         label = (
@@ -721,6 +765,11 @@ async def record_observation(
             "title": title,
             "screenshot": screenshot_path,
             "finding_confirmed": False,
+            **(
+                {"source": "host_reported", "provider": s.computer_use}
+                if s.mode == "computer_use"
+                else {}
+            ),
             "warnings": warnings,
         },
     )

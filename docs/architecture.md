@@ -1,11 +1,16 @@
 # Architecture
 
-Argus is a local, single-session QA runtime with MCP and CLI entry points. It is
-a modular monolith, not a distributed service. The host model decides what to
-test; Argus owns browser execution, evidence and bounded verification.
+Argus is a testing plugin for Claude Code and Codex. Both bundles pair a
+testing skill with a single-session local runtime. The host follows the
+skill to plan a pass, invoke project test commands and summarize results.
+The runtime owns Playwright execution, evidence and bounded verification.
 
 ```mermaid
 flowchart TD
+    Host[Claude Code or Codex with the Argus skill] --> MCP
+    Host --> Suites[Project test commands]
+    Host --> Jira[Authorized Jira tools]
+    Host --> CU[Host Computer Use]
     MCP[MCP stdio adapter] --> Runtime[SessionManager]
     CLI[Regression CLI] --> Runtime
     Runtime --> Services[Application services]
@@ -13,6 +18,7 @@ flowchart TD
     Services --> Ports[Backend / journal / report ports]
     Ports --> Adapters[Playwright / file journal / exporters]
     Monitor[Read-only HTTP monitor] --> Runtime
+    Live[Argus Live] --> Runtime
     Bootstrap[Composition root] -. injects .-> Runtime
 ```
 
@@ -133,6 +139,27 @@ and are not encrypted. Run IDs prevent collisions. Retention is explicit and
 dry-run by default. Cleanup does not touch journals/capsules or unknown custom
 export formats; those require their own retention policy.
 
+## Argus Live
+
+Live has a separate loopback server and a per-process bearer token. The
+HTTP adapter can change pacing and pause state or add feedback for the
+current run. It cannot issue browser or desktop actions. The session
+manager checks controls under its operation lock, then publishes each
+step. A waiting checkpoint releases the operation path for session
+shutdown. Step IDs increase across runs so a stale frame request cannot
+select an image from a replacement run.
+
+Computer Use sessions have no Argus browser or screen driver. The host
+checks out one action at a time and records the outcome under the same ID.
+This relies on host cooperation. Live feedback has its own evidence list
+so notes on past frames cannot affect the active goal's verification.
+
+The host sends project suite results through `record_test_suite`. The
+runtime retains the latest counts per name and publishes changes to Live.
+Suite results never become browser verification receipts. Live drafts are
+local. A request to file tickets goes through the host's authorized Jira
+connection after the testing pass. The runtime has no shell or Jira endpoint.
+
 ## Monitoring and limits
 
 The optional HTTP server shares the runtime but does not take its operation
@@ -163,10 +190,9 @@ review budget is not an enforced web-session lifetime limit.
 
 Tests cover fake-backend faults, independent runtimes, input privacy, lock
 contention, report formats, browser fixtures, real MCP stdio and live HTTP/SSE.
-Ruff covers Python sources/tests. Mypy is intentionally scoped to the new core,
-not advertised as whole-project strict typing. CI tests Python 3.11/3.12 and
-Chromium. Mandatory browser tests fail, rather than skip, when the browser
-runtime is unavailable in CI, and release installation is tested outside the
+Ruff covers Python sources and tests. Mypy covers selected core modules.
+CI tests Python 3.11 through 3.14 with Chromium. Mandatory browser tests
+fail when the browser runtime is unavailable in CI. Release installation runs outside the
 source checkout. Native macOS UI permissions and behavior require manual
 integration testing; unit tests alone do not establish native app correctness.
 
@@ -184,8 +210,8 @@ runtime captures result state while holding the operation lock. Core payloads
 bound target/feedback counts and identify omissions.
 
 Progress is a request-local context with a bounded stage list and a best-effort
-notification sink. Fixed phases are emitted at actual work boundaries into both
-MCP progress and the existing monitor event stream. Delivery has a short deadline
+notification sink. Fixed phases are emitted at actual work boundaries into
+the monitor event stream and, when enabled, MCP progress. Delivery has a short deadline
 and cannot prevent lock release or convert a failed reproduction into success.
 
 `evaluation/` owns paired records, validation, deterministic local smoke fixtures

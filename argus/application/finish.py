@@ -14,26 +14,29 @@ from .coverage import _apply_coverage_updates, _coverage_snapshot
 from .evidence import _journal_confirmed, _output_dir
 from .progress import Stage
 from .session import Session
+from .suites import suite_summary
 
 
 async def _write_report(s: Session, warnings: list[str]) -> tuple[ExplorationResult, str]:
     duration = asyncio.get_event_loop().time() - (s.start_time or 0)
-    target = s.url if s.mode == "web" else f"screen://{s.mode}"
+    target = s.url if s.mode in {"web", "computer_use"} else f"screen://{s.mode}"
     result = ExplorationResult(
         url=target or "",
         bugs=s.bugs,
         pages_visited=s.pages_visited,
-        actions_taken=len(s.steps),
+        actions_taken=len(s.computer_use_steps) if s.mode == "computer_use" else len(s.steps),
         duration_seconds=duration,
         focus_areas=s.focus_areas,
         screenshots=s.screenshots,
-        observations=s.observations,
+        observations=s.observations + s.live_observations,
         tool_calls=s.tool_calls,
         review_mode=s.review_mode,
         constraints=s.constraints,
         coverage=_coverage_snapshot(s, duration),
         run_id=s.run_id,
         regression=regression_summary(s),
+        computer_use=s.computer_use_report,
+        test_suites=s.test_suites,
     )
     reporter = current_runtime().reporter_factory()
     try:
@@ -105,17 +108,22 @@ async def save_abandoned_session() -> dict | None:
     """
     s = current_runtime().session
     goals = _unfinished_goals(_coverage_snapshot(s, 0)) if s.start_time is not None else []
-    if s.start_time is None or not (s.bugs or s.observations or s.regression_checks or goals):
+    observations = len(s.observations) + len(s.live_observations)
+    has_evidence = (
+        s.bugs or observations or s.regression_checks or s.computer_use_steps or s.test_suites
+    )
+    if s.start_time is None or not (has_evidence or goals):
         return None
     saved: dict = {
         "run_id": s.run_id,
         "findings": len(s.bugs),
-        "observations": len(s.observations),
+        "observations": observations,
+        **({"test_suites": len(s.test_suites)} if s.test_suites else {}),
         "unfinished_goals": goals,
         "report_path": None,
         "warnings": [],
     }
-    if s.bugs or s.observations or s.regression_checks:
+    if has_evidence:
         warning = await _journal_confirmed(s)
         if warning:
             saved["warnings"].append(warning)
@@ -129,11 +137,12 @@ def abandoned_session_note(saved: dict | None) -> str:
         return ""
     lines = [f"The previous session ({saved['run_id']}) was not ended."]
     if saved["report_path"]:
+        suites = f", {saved['test_suites']} test suite(s)" if saved.get("test_suites") else ""
         lines.append(
-            f"Its {saved['findings']} finding(s) and {saved['observations']} observation(s) "
+            f"Its {saved['findings']} finding(s) and {saved['observations']} observation(s){suites} "
             f"are saved: {saved['report_path']}"
         )
-    elif saved["findings"] or saved["observations"]:
+    elif saved["findings"] or saved["observations"] or saved["warnings"]:
         lines.append("Its report could not be saved: " + " | ".join(saved["warnings"]))
     if saved["unfinished_goals"]:
         lines.append(
@@ -210,6 +219,13 @@ async def end_session(coverage_updates: list[FinalCoverageUpdate] | None = None)
         f"  Screenshots: {len(result.screenshots)}",
         f"  Duration: {duration:.1f}s",
     ]
+    if result.computer_use:
+        lines.append(
+            f"  Computer Use: {result.computer_use['provider']} (host-reported, unverified)"
+        )
+    if result.test_suites:
+        lines.append("  Test suites (host-reported):")
+        lines.extend(f"    {suite['name']}: {suite_summary(suite)}" for suite in result.test_suites)
     if warnings:
         lines.append("  Warnings: " + " | ".join(warnings))
     goal_summary = result.coverage.get("summary", {})
@@ -257,6 +273,8 @@ async def end_session(coverage_updates: list[FinalCoverageUpdate] | None = None)
             "warnings": warnings,
             "coverage": coverage,
             "regression": result.regression or None,
+            **({"computer_use": result.computer_use_summary} if result.computer_use else {}),
+            **({"test_suites": result.test_suites} if current_runtime().live else {}),
             "summary": {
                 "tool_calls": result.tool_calls,
                 "actions": result.actions_taken,

@@ -970,19 +970,19 @@ class ScreenBackend:
         agent's job is to wait until the dust settles before reading
         the result. Sleeping for an arbitrary N ms is brittle — fast
         machines waste time, slow machines fire too early. `wait_for_stable`
-        polls a screenshot every `poll_ms` and computes a Pillow pixel
+        polls a screenshot every `poll_ms` and computes a pixel
         diff against the previous frame; once `stable_window_ms` worth
         of consecutive frames stay below `threshold_pct`, the page is
         considered settled.
 
         Falls back gracefully:
-        - if PIL isn't available, returns (False, "no-pil", None, {})
         - if the target window can't be found at all, returns
           (False, "no-window", None, {})
         - if the timeout fires before stability is observed, returns
           (False, "timeout", last_screenshot, {...frames, last_diff})
         """
-        from PIL import Image, ImageChops
+        from argus.image_diff import compare
+        from argus.images import read_rgb
 
         deadline = time.time() + timeout_s
         last_path = None
@@ -1000,7 +1000,7 @@ class ScreenBackend:
             return False, "no-window", None, {}
 
         try:
-            last_image = Image.open(last_path).convert("RGB")
+            last_image = read_rgb(Path(last_path))
         except Exception as exc:
             return False, f"baseline-open-error: {exc}", last_path, {}
 
@@ -1013,24 +1013,11 @@ class ScreenBackend:
             if new_path is None:
                 continue
             try:
-                new_image = Image.open(new_path).convert("RGB")
+                new_image = read_rgb(Path(new_path))
+                _, _, mask = compare(last_image, new_image, 25)
+                last_diff_pct = mask.avg() * 100 / 255
             except Exception:
                 continue
-
-            # Resize the smaller to match if window changed size.
-            if new_image.size != last_image.size:
-                target_size = (
-                    min(new_image.size[0], last_image.size[0]),
-                    min(new_image.size[1], last_image.size[1]),
-                )
-                new_image = new_image.resize(target_size)
-                last_image = last_image.resize(target_size)
-
-            diff = ImageChops.difference(new_image, last_image).convert("L")
-            mask = diff.point(lambda v: 255 if v > 25 else 0, mode="L")
-            changed = sum(1 for px in mask.getdata() if px > 0)
-            total = mask.size[0] * mask.size[1]
-            last_diff_pct = (changed / total * 100) if total else 0.0
 
             if last_diff_pct < threshold_pct:
                 stable_for_ms += poll_ms

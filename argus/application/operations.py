@@ -19,6 +19,7 @@ from argus.application.actions import (
     upload_file,
 )
 from argus.application.capsules import capsule_restore, capsule_save
+from argus.application.computer_use import computer_use_step, start_computer_use
 from argus.application.events import get_downloads, get_errors
 from argus.application.exports import export_test
 from argus.application.findings import record_bug, record_observation
@@ -26,6 +27,7 @@ from argus.application.finish import end_session
 from argus.application.inspection import check_layout, eval_js, inspect_element
 from argus.application.journeys import test_action, test_form
 from argus.application.lifecycle import start_screen_session, start_session
+from argus.application.live import live_checkpoint
 from argus.application.navigation import (
     go_back,
     navigate,
@@ -77,6 +79,14 @@ from argus.application.screen import (
     screen_wait_for_stable,
 )
 from argus.application.screenshots import screenshot, screenshot_diff
+from argus.application.suites import record_test_suite
+
+LIVE_OPERATIONS = {
+    "start_computer_use": start_computer_use,
+    "computer_use_step": computer_use_step,
+    "live_checkpoint": live_checkpoint,
+    "record_test_suite": record_test_suite,
+}
 
 OPERATIONS = {
     "start_session": start_session,

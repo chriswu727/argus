@@ -1,7 +1,7 @@
 [project]
 name = "argus-testing"
-version = "0.13.2"
-description = "Testing MCP for coding agents: exercise real user journeys, find bugs, and verify them with evidence and persistence checks"
+version = "0.14.0"
+description = "Testing plugin for Claude Code and Codex. Guide automated browser tests, verify bugs with evidence and export Playwright regression tests."
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
@@ -13,15 +13,20 @@ classifiers = [
     "Topic :: Software Development :: Testing",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
-keywords = ["testing", "qa", "software-testing", "browser-testing", "autonomous-testing", "qa-engineer", "bug-finding", "ai-agent", "playwright", "exploratory-testing", "mcp", "claude-code", "codex"]
+keywords = ["testing", "qa", "browser-testing", "regression-testing", "playwright", "exploratory-testing", "mcp", "claude-code", "codex", "claude-code-plugin", "codex-plugin"]
 dependencies = [
     "playwright>=1.40.0",
     "mcp[cli]>=1.30.0,<2.0.0",
     "click>=8.0.0",
     "pydantic>=2.0.0",
     "rich>=13.0.0",
-    "Pillow>=13.0.0",
+    "pyvips>=3.2.0,<4",
+    "pyvips-binary>=8.18.8,<9",
     "filelock>=4.2.4,<5",
     "starlette>=0.27,<2",
     "uvicorn>=0.31,<1",
@@ -35,6 +40,7 @@ dependencies = [
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-xdist>=3.8,<4",
     "ruff>=0.17,<0.18",
     "mypy>=2.4,<3",
     "httpx>=0.27,<1",

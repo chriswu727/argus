@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.chriswu727/argus",
-  "title": "Argus \u2014 Testing for Coding Agents",
-  "description": "Testing MCP for coding agents: exercise real user journeys, find bugs, verify them with evidence.",
-  "version": "0.13.2",
+  "title": "Argus — Testing Plugin for Claude Code and Codex",
+  "description": "MCP for the Argus testing plugin for Claude Code and Codex. Reproduce bugs with evidence.",
+  "version": "0.14.0",
   "repository": {
     "url": "https://github.com/chriswu727/argus",
     "source": "github"
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "argus-testing",
-      "version": "0.13.2",
+      "version": "0.14.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

@@ -17,6 +17,7 @@ class SessionState(str, Enum):
 class ErrorCode(str, Enum):
     NO_SESSION = "no_session"
     BUSY = "busy"
+    LIVE_HOLD = "live_hold"
     TIMEOUT = "timeout"
     CANCELLED = "cancelled"
     BACKEND = "backend_error"

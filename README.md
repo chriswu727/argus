@@ -2,140 +2,129 @@
 
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-icon.png" alt="Argus logo" width="112">
+<img src="https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-icon.png" alt="Argus logo" width="100">
 
 # Argus
 
-### Browser testing for your coding agent.
+### A testing plugin for Claude Code and Codex
 
 [![PyPI](https://img.shields.io/pypi/v/argus-testing?color=1a7f37)](https://pypi.org/project/argus-testing/)
 [![CI](https://github.com/chriswu727/argus/actions/workflows/ci.yml/badge.svg)](https://github.com/chriswu727/argus/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/pypi/pyversions/argus-testing)](https://pypi.org/project/argus-testing/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](pyproject.toml)
+[![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Quick start](#quick-start) · [What you get](#what-you-get) · [Engineering](#engineering) · [Documentation](#documentation) · [Product page](https://yichenwu.dev/projects/argus)
+[Install](#quick-start) · [Argus Live](#argus-live) · [Reports and Jira](#reports-and-jira) · [Documentation](#documentation)
 
 </div>
 
-Argus is an [MCP](https://modelcontextprotocol.io/) testing server for Claude Code,
-Codex, Cursor and other coding agents. It gives your existing agent the tools to
-test your app the way a testing engineer works through it: explore user journeys,
-check state after each action, try edge cases, verify suspected failures on a fresh
-load and report with evidence.
-The agent decides what to test; Argus handles browser actions, repeatable checks
-and the results.
+Ask your agent to test a change. Argus guides it through your existing tests
+and real user journeys, helps it reproduce bugs, and gives you a prioritized
+list of fixes with evidence.
 
-> Test my web app at http://localhost:3000 and look for bugs.
+> Run the cart tests, then try checkout at localhost:3000. Add two $12 items.
+> Does the subtotal stay at $24 after a reload and at checkout? Stop before
+> placing the order. Show me what failed and what you couldn't test.
 
-Your agent can explore user flows, inspect what changed after each action and
-recheck suspected failures on a fresh page load. You can also give it specific
-goals, such as testing account settings or checking whether saved data survives
-a refresh.
-
-## What you get
-
-- **A report you can act on.** Findings include expected and actual behavior,
-  reproduction steps, screenshots and verification results. Reports also show
-  which testing goals were exercised, blocked or left unfinished.
-- **A separate verification step.** Argus rechecks the specified symptom before
-  marking it reproduced. Observations and inconclusive checks remain distinct
-  from reproduced findings.
-- **A regression test to keep.** Supported findings can be exported as standalone
-  Playwright tests. Confirm that the test fails on the bug before adding it to
-  your suite; it should pass after the behavior is fixed.
-
-<div align="center">
-<img src="https://raw.githubusercontent.com/chriswu727/argus/main/assets/report.png" alt="Example Argus report showing findings and reproduction evidence" width="800">
-</div>
-
-For example, a task may disappear after deletion but return after a refresh.
-Argus can check that behavior on fresh loads, retain the evidence and export a
-test for the persistence failure. The receipt confirms that symptom; it does
-not identify the root cause or fix the application.
-
-Reports are available as **HTML, JSON, JUnit and SARIF**. Test exports currently
-support findings verified through fresh-load text checks. Uploads, restored
-browser state and other unsupported steps require manual translation.
+The plugin pairs a **testing skill** with a local **MCP server**. The skill
+guides the agent to choose relevant tests, predict the expected result before
+each change, check what actually persisted and investigate gaps. Argus Web
+drives Chromium through Playwright and saves the evidence. Your host supplies
+the model and permissions. No separate Argus account or API key is required.
 
 ## Quick start
 
-Requires **Python 3.11+**, [`uv`](https://docs.astral.sh/uv/) and an MCP-capable
-coding agent. Connect it to **Claude Code**:
+Install [uv](https://docs.astral.sh/uv/) and choose your host. The marketplace
+plugins include a testing skill and a locked runtime. Use **0.14.0** or
+newer for [Argus Live](#argus-live), project test results and Computer Use.
+Earlier plugin versions expose the standalone Web tools only.
+
+**[Claude plugin](plugins/claude)**
+
+```bash
+claude plugin marketplace add chriswu727/argus
+claude plugin install argus-testing@argus
+```
+
+**[Codex plugin](plugins/codex)**
+
+```bash
+codex plugin marketplace add chriswu727/argus
+codex plugin add argus-testing@argus
+```
+
+Start a fresh session. Run `/argus-testing:test` in Claude Code or ask Codex
+to use `argus-test` with the checkout prompt above. The first Web session
+downloads Chromium. Use a test account and disposable data because replaying
+a journey can repeat writes.
+
+<details>
+<summary>Manual MCP setup for other workflows</summary>
+
+The plugins already configure MCP. To use only the local server, choose one
+command or use the [Cursor and stdio instructions](docs/usage.md#quick-start).
 
 ```bash
 claude mcp add argus -- uvx --from argus-testing argus-mcp
-```
-
-Or **Codex**:
-
-```bash
 codex mcp add argus -- uvx --from argus-testing argus-mcp
 ```
 
-Then ask your agent to test your app. The first session downloads Chromium
-once (about 150 MB); `uvx --from argus-testing argus-mcp --doctor` checks the
-setup ahead of time. Use test accounts and data you can change:
-replaying a journey can repeat its writes.
+Run `uvx --from argus-testing argus-mcp --doctor` to diagnose a standalone
+installation. The server requires Python 3.11 or newer.
 
-[Cursor, other MCP clients and troubleshooting](docs/usage.md#quick-start) ·
-[Claude plugin](plugins/claude) · [Codex plugin](plugins/codex)
+</details>
 
-**0.13.2**: fixes found by running Argus under a real coding agent. Argus no
-longer sends the progress notifications that made Claude Code drop the
-connection partway through a run and lose the session's findings. A delete
-that redirects to another list, or a row
-further down a long or virtualized list than Argus scrolled, is reported as
-inconclusive instead of confirmed absent. A finding is confirmed only by a
-check the agent states. Structured tool results now carry the answer and error
-reason, and regression conclusions appear in the session summary and every
-report. `--doctor` passes on a Mac without the screen-mode grants. Since 0.13.1 the first session downloads Chromium by itself, and since
-0.13.0 live verification, `verify_persistence` and exported tests decide with
-the same rules. Regenerate exported tests to pick up verdict rules version 2;
-see the [journal migration steps](docs/usage.md#regression-gates-in-ci), the
-[releases](https://github.com/chriswu727/argus/releases) and the
-[changelog](CHANGELOG.md#0132---2026-11-18).
+## How Argus tests a change
 
-## Engineering
+| Method | What runs | What to look for |
+| --- | --- | --- |
+| Existing tests | Your agent uses the project's own commands, such as pytest, Jest, Vitest, Playwright or Cypress. | Failed assertions, skipped tests and setup errors. |
+| Argus Web | The agent works through a real browser, follows state across pages and rechecks specific symptoms. | A save that disappears on reload, an incorrect total or a broken recovery path. |
+| Computer Use | Claude Code or Codex uses its own authorized controls and reports each action to Live. | What a person sees when clicking through the app. Observations can be rechecked separately in Web. |
 
-Where to start reading the code:
+The agent can combine results from several passes in one summary. Runner
+support depends on the project's commands and the host's terminal access.
+Each Argus session writes its own report.
 
-- **Verification with explicit outcomes.** A completed tool call is not a passed
-  application test. Checks return evidence and a reproduced, not reproduced or
-  inconclusive outcome. HTTP errors and login walls stop exported checks from
-  treating a missing symptom as a fix.
-- **Recorded actions become reusable tests.** Exports use the controls resolved
-  during the session, preserve iframe and row scope, and check the symptom on a
-  fresh load. The [export tests](tests/test_export_test.py) exercise both buggy
-  and fixed versions of local fixtures.
-- **Separated runtime and adapters.** Session lifecycle, browser
-  operations, verification and reporting are separated. The host agent supplies
-  the model; Argus does not run its own model loop or require another API key.
-  See the [architecture](docs/architecture.md) and [design decisions](docs/decisions.md).
+## Argus Live
 
-Argus is still an alpha project. A fresh load normally retains authentication
-and browser storage; it is not a reset of the backend. A reproduced symptom is
-not proof of complete coverage or of a requirements violation. Generated tests
-and screenshots should be reviewed before sharing, especially with sensitive
-application data. [Privacy details](PRIVACY.md).
+Both 0.14.0 plugins open a private local page when your first test starts.
+[Watch the test step by step](docs/usage.md#argus-live-and-computer-use). Slow it down, pause before the next action,
+or pin a note to the screenshot where the total changed. The agent receives
+the note at a checkpoint. The timeline also shows project test results as
+the host reports them.
 
-## Evaluation
+![Argus Live paused on checkout, with a pinned subtotal question and a timeline of screenshots](https://raw.githubusercontent.com/chriswu727/argus/main/assets/argus-live.png)
 
-The deterministic fixtures cover **34 seeded scenarios**. That measures what
-the tools can exercise with scripted steps, not an agent's bug-discovery rate.
-In a [small paired Codex evaluation](docs/evaluation-0.8.md), both Argus and the
-browser baseline found all 5 predeclared defects. Argus also found one fixture
-defect identified after the run and used more time and tokens. These results
-do not establish general superiority.
+Set `ARGUS_LIVE_AUTO_OPEN=0` in your host environment to keep Live available
+without opening a browser tab. Computer Use requires the host's own tools. The host checks for pause before each
+action and may supply a screenshot. Live cannot interrupt a running command.
 
-The [evaluation guide](docs/evaluation.md) documents the method, limits and
-reproduction commands. Browser and unit tests run locally without model calls;
-model-based evaluations are separate and opt-in.
+## Reports and Jira
+
+The agent groups related failures by user impact and calls out blocked or
+untested goals. Argus separates reproduced symptoms, observations, failed
+reproduction attempts and inconclusive checks. Each finding can include
+steps, expected and actual behavior, screenshots and a verification result.
+
+- **Review** the [sample report](https://raw.githubusercontent.com/chriswu727/argus/main/assets/report.png). Argus writes HTML, JSON,
+  JUnit and SARIF locally. Check screenshots and application data before sharing.
+- **File an issue** through your agent's connected Jira tools. Name the site,
+  project and findings to file. The skill guides the agent to check for
+  duplicates and return verified issue keys. Without access or approval it
+  provides drafts. Live also offers an editable local draft per finding.
+- **Prevent a repeat** by rechecking the regression journal after a fix.
+  Findings verified by fresh-load text checks can become
+  [standalone Playwright tests](docs/usage.md#exporting-regression-tests).
+  Confirm the test fails on the buggy build before relying on it in CI.
 
 ## Documentation
 
-- [Usage and tool reference](docs/usage.md) — client setup, profiles, configuration and regression workflows.
-- [Agent protocol](docs/agent-protocol.md) — structured results, evidence and coverage tracking.
-- [Contributing](CONTRIBUTING.md) — local checks and implementation boundaries.
-- [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md).
+- [Setup, existing suites and tool reference](docs/usage.md) · [Agent guide](AGENTS.md) · [Installation for agents](llms-install.md)
+- [Agent protocol](docs/agent-protocol.md) · [Architecture](docs/architecture.md) · [Design decisions](docs/decisions.md)
+- [Evaluation and limits](docs/evaluation.md) · [Small paired Codex study](docs/evaluation-0.8.md) · [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [Product page](https://yichenwu.dev/projects/argus)
+
+Argus is in alpha. The 34 seeded scenarios measure tool behavior under
+scripted steps. They do not predict how many bugs your agent will find.
 
 Built by [Yichen Wu](https://github.com/chriswu727) · [yichenwu.dev](https://yichenwu.dev)
