@@ -62,6 +62,7 @@ def test_manifest_and_server_follow_the_agent_plugins_schema():
                 "argus-mcp",
                 "--tool-profile",
                 "web",
+                "--live",
             ],
             "cwd": "${PLUGIN_ROOT}",
         }
@@ -74,8 +75,24 @@ def test_codex_and_claude_bundles_pin_the_same_runtime():
     manifest = load(BUNDLE / "plugin.json")
     claude = load(CLAUDE / ".claude-plugin" / "plugin.json")
     assert manifest["name"] == claude["name"]
+    assert manifest["version"] == claude["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
+    marketplace = load(ROOT / ".claude-plugin/marketplace.json")
+    assert (
+        manifest["description"] == claude["description"] == marketplace["plugins"][0]["description"]
+    )
     project = tomllib.loads((BUNDLE / "pyproject.toml").read_text())["project"]
-    assert project["dependencies"] == [f"argus-testing=={manifest['version']}"]
+    runtime = tomllib.loads((BUNDLE / "uv.lock").read_text())
+    versions = {p["name"]: p["version"] for p in runtime["package"]}
+    assert "pillow" not in versions
+    assert {"pyvips", "pyvips-binary"} <= versions.keys()
+    pinned = versions["argus-testing"]
+    assert project["version"] == pinned
+    assert project["dependencies"] == [f"argus-testing=={pinned}"]
+    for bundle in (BUNDLE, CLAUDE):
+        readme = (bundle / "README.md").read_text()
+        assert f"**{pinned}**" in readme
+        assert "testing plugin for Claude Code and Codex" in readme
 
 
 def test_codex_marketplace_lists_this_bundle_and_docs_show_install():
@@ -97,11 +114,11 @@ def test_codex_marketplace_lists_this_bundle_and_docs_show_install():
 def test_codex_skill_declares_itself_and_pins_the_locked_browser():
     skill = (BUNDLE / "skills" / "argus-test" / "SKILL.md").read_text()
     assert skill.startswith("---\nname: argus-test\ndescription: ")
-    manifest = load(BUNDLE / "plugin.json")
     lock = tomllib.loads((BUNDLE / "uv.lock").read_text())
+    runtime = next(package for package in lock["package"] if package["name"] == "argus-testing")
     playwright = next(package for package in lock["package"] if package["name"] == "playwright")
     assert (
-        f"uvx --python 3.12 --from argus-testing=={manifest['version']} "
+        f"uvx --python 3.12 --from argus-testing=={runtime['version']} "
         f"--with playwright=={playwright['version']} python -m playwright install chromium"
     ) in skill
 
@@ -138,6 +155,14 @@ SKILLS = (
 )
 
 
+@pytest.mark.parametrize(("path", "provider"), [(SKILLS[0], "codex"), (SKILLS[1], "claude")])
+def test_live_guidance_uses_the_matching_host_and_requires_a_checkpoint(path, provider):
+    text = path.read_text().split("## 1.")[0]
+    assert f"`start_computer_use` with provider `{provider}`" in text
+    assert text.index("live_checkpoint") < text.index("computer_use_step")
+    assert "checkpoint_id" in text and "live_hold" in text
+
+
 def _sections(skill):
     """Section title -> text, for the numbered sections of a skill."""
     parts = re.split(r"^## (\d\. .*)$", skill.read_text(), flags=re.M)
@@ -156,6 +181,8 @@ def test_both_skills_give_the_same_procedure():
 def test_both_skills_trigger_on_testing_finished_work_and_fixes():
     for skill in SKILLS:
         description = skill.read_text().split("description: ", 1)[1].split("\n", 1)[0]
+        if not description.startswith(("'", '"')):
+            assert ": " not in description and " #" not in description, skill
         for occasion in ("asks to test", "before the work is called done", "has been fixed"):
             assert occasion in description, (skill, occasion)
 
@@ -236,8 +263,8 @@ def test_both_skills_retest_fixes_from_the_journal():
 
 
 @pytest.mark.asyncio
-async def test_codex_launch_command_handshake_from_plugin_root():
-    manifest = load(BUNDLE / "plugin.json")
+async def test_codex_launch_command_handshake_from_plugin_root(live_environment, exercise_live):
+    project = tomllib.loads((BUNDLE / "pyproject.toml").read_text())["project"]
     config = load(BUNDLE / "mcp.json")["mcpServers"]["argus"]
     network = {
         key: value
@@ -251,6 +278,7 @@ async def test_codex_launch_command_handshake_from_plugin_root():
             cwd=config["cwd"].replace("${PLUGIN_ROOT}", str(BUNDLE)),
             env={
                 **network,
+                **live_environment,
                 "PLUGIN_ROOT": str(BUNDLE),
                 "UV_PROJECT_ENVIRONMENT": str(Path(temporary) / "venv"),
             },
@@ -258,12 +286,13 @@ async def test_codex_launch_command_handshake_from_plugin_root():
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write) as client:
                 initialized = await client.initialize()
-                assert initialized.serverInfo.version == manifest["version"]
+                assert initialized.serverInfo.version == project["version"]
                 tools = {tool.name for tool in (await client.list_tools()).tools}
-                assert len(tools) == 29
+                assert len(tools) == 33
                 assert {"regression_check", "export_test"} <= tools
                 result = await client.call_tool("observe", {})
                 assert result.structuredContent["error_code"] == "no_session"
+                await exercise_live(client, "codex")
 
 
 def test_both_skills_say_what_a_real_host_got_wrong():

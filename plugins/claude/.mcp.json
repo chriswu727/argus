@@ -9,7 +9,8 @@
         "--locked",
         "--python", "3.12",
         "argus-mcp",
-        "--tool-profile", "web"
+        "--tool-profile", "web",
+        "--live"
       ]
     }
   }
